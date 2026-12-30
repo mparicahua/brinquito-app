@@ -2,7 +2,7 @@
 
 > Documento 2 de 3. Responde *cómo* se cumplen los requisitos de [requirements.md](requirements.md).
 > Las tareas para construirlo están en [tasks.md](tasks.md).
-> Estado: borrador v0.1 (2026-12-30). Alcance: primer hito.
+> Estado: borrador v0.2 (2026-12-30): mecanismo del puntero decidido (UHID). Alcance: primer hito.
 
 ## 1. Decisiones principales
 
@@ -65,11 +65,13 @@ Lo primero era saber si basta con ADB o si hace falta algo en el celular. Se com
 | **A. `adb shell input`** | Un comando por evento (`input tap`, `input swipe`, `input motionevent`) | Cada comando lanza un proceso y una máquina virtual de Java en el teléfono: del orden de 100–200 ms de sobrecosto, y 300–1000 ms por toque con herramientas comunes [1] | No | Nada | **Descartado.** A 100 ms por evento no hay fluidez posible, y no dibuja puntero. |
 | **B. `sendevent`** | Escribe eventos crudos en `/dev/input/eventN` | También un proceso por evento | No: solo puede imitar dispositivos que ya existen (la pantalla táctil), y no hay ningún mouse | Nada | **Descartado.** |
 | **C. Agente con `InputManager.injectInputEvent`** | Un servidor propio con permisos de ADB inyecta `MotionEvent` de tipo mouse por un socket | Muy baja (un mensaje por socket) | **No.** Android solo dibuja el puntero para un mouse físico; los eventos inyectados no lo muestran. Sirve cuando se espeja la pantalla, que no es este caso. En Xiaomi además pide "Depuración USB (ajustes de seguridad)" [2] | Depuración USB | **Descartado** para el hito 1 (sin puntero visible, el usuario no sabe dónde está). |
-| **D. Agente con mouse virtual UHID** ✅ | El mismo servidor abre `/dev/uhid` y registra un **mouse HID virtual**; luego le manda reportes de movimiento, botones y rueda | Muy baja (un mensaje por socket + una escritura en el kernel) | **Sí, el puntero nativo**: "el puntero desaparece de la computadora y aparece en el dispositivo Android" [3] | Depuración USB | **Recomendado.** |
+| **D. Agente con mouse virtual UHID** ✅ | El mismo servidor abre `/dev/uhid` y registra un **mouse HID virtual**; luego le manda reportes de movimiento, botones y rueda | Muy baja (un mensaje por socket + una escritura en el kernel) | **Sí, el puntero nativo**: "el puntero desaparece de la computadora y aparece en el dispositivo Android" [3] | Depuración USB | **Elegido** (Mharco, 2026-12-30). |
 | **E. App con servicio de accesibilidad + overlay** | Una app instalada dibuja una flecha en una ventana superpuesta y hace los clics con `dispatchGesture` (así lo hace Project Gameface [4], y Manito) | Movimiento muy fluido (solo se mueve una vista); los clics tardan lo que dura el gesto | Sí, pero dibujado por la app | Instalar un APK y activar Accesibilidad (con "ajustes restringidos" en Android 13+) | **Alternativa.** Sin hover ni rueda real; arrastrar es difícil (Gameface tuvo que inventar su propio arrastre [4]). |
 | **F. AOA (Android Open Accessory) por USB** | La PC se hace pasar por un mouse USB a nivel de cable | Muy baja | Sí | Nada, pero solo por USB | **Descartado.** En Windows no convive con ADB usando el mismo cable [3], y pide controladores USB especiales. |
 
 ### Por qué D
+
+**Decisión (2026-12-30):** Mharco eligió la opción D, el mouse virtual UHID.
 
 1. **Es un mouse de verdad para Android.** Hover, clic derecho como "Atrás", rueda, arrastrar y la velocidad del puntero de los Ajustes de Android funcionan sin código extra.
 2. **No hay nada que instalar ni permisos que activar** aparte de la depuración USB, que ya hace falta para ADB.
@@ -83,9 +85,9 @@ Límites conocidos:
 - **El agente vive mientras viva ADB.** Si se desconecta el cable o se reinicia el celular, hay que volver a lanzarlo. La PC lo hace sola (RF-7.5).
 - **Coincidencia con scrcpy.** scrcpy también ofrece un modo UHID [3]. Brinquito no toma su código ni su diseño: UHID es una función del kernel de Linux que cualquier programa con permisos puede usar, y se programa desde cero con la documentación del kernel. Brinquito, además, no espeja la pantalla.
 
-### Si se prefiere E
+### Plan B: opción E
 
-Si Mharco prefiere la app con accesibilidad (por ejemplo, para que en el futuro funcione sin cable y sin ADB), cambian §5 y §7: el agente pasa a ser una app Android con un `AccessibilityService`, el puntero se dibuja en una ventana `TYPE_ACCESSIBILITY_OVERLAY` y los clics se convierten en gestos. El lado de Windows (§4) queda igual.
+Si la prueba de la tarea T2.5 muestra que UHID no funciona en sus equipos, se pasa a la app con accesibilidad. Cambian §5 y §7: el agente pasa a ser una app Android con un `AccessibilityService`, el puntero se dibuja en una ventana `TYPE_ACCESSIBILITY_OVERLAY` y los clics se convierten en gestos. El lado de Windows (§4) queda igual.
 
 ## 4. App de Windows
 
