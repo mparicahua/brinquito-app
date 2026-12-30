@@ -132,14 +132,16 @@ public sealed class AdbDeviceManager : IDeviceManager
             throw;
         }
 
-        var puerto = await _cliente.CreateForwardAsync(dispositivo, "tcp:0", "localabstract:" + AgentLaunch.SocketName, true, cancellationToken).ConfigureAwait(false);
-        _registro($"forward tcp:{puerto} -> localabstract:{AgentLaunch.SocketName}");
+        var puerto = 0;
 
         async ValueTask Cerrar()
         {
             try
             {
-                await _cliente.RemoveForwardAsync(dispositivo, puerto, CancellationToken.None).ConfigureAwait(false);
+                if (puerto != 0)
+                {
+                    await _cliente.RemoveForwardAsync(dispositivo, puerto, CancellationToken.None).ConfigureAwait(false);
+                }
             }
 #pragma warning disable CA1031 // Si el cable ya no está, quitar el forward puede fallar y no importa.
             catch (Exception)
@@ -154,6 +156,8 @@ public sealed class AdbDeviceManager : IDeviceManager
 
         try
         {
+            puerto = await _cliente.CreateForwardAsync(dispositivo, "tcp:0", "localabstract:" + AgentLaunch.SocketName, true, cancellationToken).ConfigureAwait(false);
+            _registro($"forward tcp:{puerto} -> localabstract:{AgentLaunch.SocketName}");
             return await TcpDeviceChannel.ConectarAsync(puerto, Cerrar, cancellationToken).ConfigureAwait(false);
         }
         catch

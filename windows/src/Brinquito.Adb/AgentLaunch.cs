@@ -25,6 +25,9 @@ public static class AgentLaunch
     public static string StartCommand =>
         $"CLASSPATH={RemoteJarPath} app_process / {MainClass} {Brinquito.Core.Protocolo.ProtocolVersion.Actual}";
 
-    /// <summary>Comando que cierra un agente viejo que haya quedado escuchando.</summary>
-    public const string KillCommand = "pkill -f " + MainClass;
+    /// <summary>
+    /// Comando que cierra un agente viejo que haya quedado escuchando. El patrón lleva <c>[M]</c> para que no
+    /// coincida con la línea del propio shell que corre <c>pkill</c>.
+    /// </summary>
+    public const string KillCommand = "pkill -f 'dev.brinquito.agente.[M]ain'";
 }
