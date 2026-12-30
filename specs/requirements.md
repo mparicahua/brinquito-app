@@ -133,7 +133,7 @@ Se mencionan para que el diseño no los cierre, pero **no** se diseñan ni se co
 - **Teclado** de la PC en el dispositivo (hito 2). El mismo mecanismo que el mouse puede crear un teclado virtual.
 - **Portapapeles** compartido en ambos sentidos (hito 3).
 - **Archivos:** arrastrar un archivo de la PC al dispositivo (hito 4).
-- Conexión por **Wi-Fi** (depuración inalámbrica de Android 11+).
+- Conexión por **Wi-Fi** (depuración inalámbrica de Android 11+): al final del plan, después de los demás hitos (Mharco, 2026-12-30). Hasta entonces, todo por USB.
 - **Varios dispositivos** a la vez (por ejemplo, el celular a la derecha y la tablet a la izquierda).
 - **Volver a la PC empujando el borde** del dispositivo (ver design.md §4.4).
 - Gestos de touchpad de la laptop traducidos a gestos de Android.

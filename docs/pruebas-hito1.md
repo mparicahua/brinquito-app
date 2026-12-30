@@ -3,7 +3,7 @@
 Lista de lo que **solo se puede probar con los equipos de verdad**: la laptop Lenovo IdeaPad con Windows, el POCO F5
 Pro y la Galaxy Tab S10 FE. Todo lo demás lo prueba el CI ([estrategia-de-pruebas.md](estrategia-de-pruebas.md)).
 
-Cómo usarla: en cada fase, se copia la tabla correspondiente al PR que la cierra y se llena. Resultado: ✅ pasa,
+Paso a paso de P1 a P4: [probar-hito1.md](probar-hito1.md). Cómo usarla: en cada fase, se copia la tabla correspondiente al PR que la cierra y se llena. Resultado: ✅ pasa,
 ❌ falla (con nota), ➖ no aplica.
 
 | Equipo | Android | Capa del fabricante |

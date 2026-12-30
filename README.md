@@ -6,7 +6,19 @@
 App para Windows que lleva el teclado y el mouse de la PC al celular Android, sin espejar la pantalla.
 Empujas el mouse contra el borde de la pantalla y el puntero "brinca" al celular.
 
-> **En construcción.** Primer hito: el mouse cruza el borde y mueve un puntero en el celular con fluidez.
+> **En construcción.** Primer hito, ya programado y en prueba: el mouse cruza el borde de la pantalla, mueve el
+> puntero del celular con clics y rueda, y vuelve a la PC con `Ctrl` derecho. Por ahora solo por USB; el teclado,
+> el portapapeles y la conexión por Wi-Fi vienen después.
+
+## Probarlo
+
+1. Activa la **depuración USB** en el celular (Android 10 o superior) y conéctalo por cable.
+2. Pon `adb` de [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) en
+   `C:\platform-tools` (o en el `PATH`).
+3. Descarga **Brinquito** de los artefactos del CI, descomprímelo y abre `Brinquito.exe`.
+4. Cuando el icono se ponga turquesa, empuja el mouse contra el borde derecho. `Ctrl` derecho lo trae de vuelta.
+
+Paso a paso y lista de pruebas: [docs/probar-hito1.md](docs/probar-hito1.md).
 
 ## Cómo está hecho
 
@@ -33,6 +45,8 @@ flowchart LR
 | [docs/adr/](docs/adr/) | Registro de decisiones |
 | [docs/estrategia-de-pruebas.md](docs/estrategia-de-pruebas.md) | Cómo se prueba cada parte |
 | [docs/prototipo-uhid.md](docs/prototipo-uhid.md) | Prueba rápida del puntero en un celular |
+| [docs/probar-hito1.md](docs/probar-hito1.md) | Probar el hito 1 en la laptop y el celular |
+| [protocolo/vectores.json](protocolo/vectores.json) | Mensajes del protocolo en bytes, compartidos por las pruebas de C# y Kotlin |
 
 ## Compilar y probar
 

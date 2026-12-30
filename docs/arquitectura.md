@@ -199,12 +199,32 @@ brinquito-app/
 ├─ agente/                        Gradle (Kotlin/JVM), wrapper 9.6
 │  └─ src/main/kotlin/dev/brinquito/agente/
 │     ├─ Contrato.kt  Main.kt
-│     ├─ uhid/                    HidMouseDescriptor, UhidEvents, UhidDevice
+│     ├─ protocolo/               Mensaje, EscritorProtocolo, LectorProtocolo
+│     ├─ servidor/                Sesion, Servidor, MouseUhid, SocketLocal
+│     ├─ uhid/                    HidMouseDescriptor, UhidEvents, UhidDevice, Particion
 │     └─ prototipo/               PruebaUhid, Circulo
+├─ protocolo/vectores.json        mensajes de ejemplo en bytes (C# y Kotlin)
 └─ .github/workflows/ci.yml
 ```
 
-`protocolo/vectores.json` (los bytes de ejemplo que comparten las pruebas de C# y Kotlin) llega en la Fase 1.
+`protocolo/vectores.json` tiene los bytes de ejemplo que comparten las pruebas de C# y Kotlin.
+
+### Qué hay en cada capa (hito 1)
+
+| Capa | Clases | Pruebas |
+|------|--------|---------|
+| Núcleo `Protocolo/` | `Mensaje` y sus tipos, `ProtocolWriter`, `ProtocolReader`, `ProtocolVersion` | Vectores, mensajes partidos y pegados |
+| Núcleo `Logica/` | `EdgeDetector`, `ModeStateMachine` (+ `Orden`), `MotionCoalescer`, `Heartbeat`, `LatencyStats`, `BrinquitoController` | TDD con `FakeTimeProvider` y dobles |
+| Núcleo `Sesion/` | `AgentSession` (saludo, cola de envío, lectura, latido), `ConnectionSupervisor` (buscar, conectar, reconectar) | Agente en memoria |
+| Adaptador ADB | `AdbLocator`, `AdbDeviceManager`, `TcpDeviceChannel` | Sistema de archivos falso; agente falso en TCP |
+| Adaptador Windows | `RawMouseInput`, `LowLevelHooks`, `CursorHider`, `WindowsInput`, `WindowsMouse`, `WindowsDesktop` | A mano ([probar-hito1.md](probar-hito1.md)); una regla prohíbe cambios globales del puntero |
+| App | `TrayApp`, `Ajustes`, `Registro`, `Iconos`, `Program` | A mano |
+| Agente | `protocolo/` (`EscritorProtocolo`, `LectorProtocolo`), `servidor/` (`Sesion`, `Servidor`, `MouseUhid`, `SocketLocal`), `uhid/` (`Particion`, `UhidEvents`…), `Main` | JUnit 5 en la JVM; `MouseUhid`, `SocketLocal` y `Main` en el equipo |
+
+Un detalle de hilos: el adaptador de Windows bloquea el mouse **al instante** con la bandera del gancho, desde
+cualquier hilo, pero manda el trabajo con ventanas (ocultar el puntero, colocarlo) al hilo de la interfaz sin
+esperar. Así, cuando se corta el cable y el aviso llega desde el hilo de la conexión, nunca se traba con el hilo del
+mouse (§5).
 
 ## 8. Qué se puede cambiar sin miedo
 
