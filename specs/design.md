@@ -1,0 +1,298 @@
+# Brinquito App — Diseño técnico
+
+> Documento 2 de 3. Responde *cómo* se cumplen los requisitos de [requirements.md](requirements.md).
+> Las tareas para construirlo están en [tasks.md](tasks.md).
+> Estado: borrador v0.1 (2026-12-30). Alcance: primer hito.
+
+## 1. Decisiones principales
+
+| Decisión | Elección | Por qué |
+|----------|----------|---------|
+| Cómo aparece el puntero en Android | **Mouse virtual por UHID** (`/dev/uhid`), creado por un agente que corre con permisos de ADB | Android lo trata como un mouse USB real: dibuja su puntero nativo, con hover, clic derecho y rueda. No hay que instalar una app ni activar accesibilidad. Ver §3. |
+| Agente en el dispositivo | **Kotlin**, compilado a un `.jar` con `d8` y ejecutado con `app_process` como usuario `shell` | Es la forma estándar de correr código con permisos de ADB sin instalar nada. Kotlin, como en Manito. |
+| Canal PC ↔ agente | Socket local abstracto de Android (`localabstract:brinquito`) + `adb forward` a un puerto TCP de `127.0.0.1` en la PC | Un solo proceso `adb` abierto, sin abrir puertos de red en el celular (RNF-7). El costo por mensaje es el de un socket, no el de lanzar un comando. |
+| Protocolo | Binario propio, mensajes de tamaño fijo (§6) | Mínima latencia y fácil de probar byte a byte en los dos lados. |
+| App de Windows | **C# / .NET 10** (LTS), interfaz **WinForms** con icono en el área de notificación | WinForms ya lo conoce Mharco y basta para una ventana chica de ajustes; la lógica no depende de la interfaz (se puede cambiar a WPF sin tocar el núcleo). |
+| Hablar con ADB desde C# | **AdvancedSharpAdbClient** (NuGet, Apache-2.0): listar dispositivos, copiar el agente, ejecutar comandos y `CreateForward` | Habla el protocolo del servidor ADB directamente, sin lanzar `adb.exe` en cada paso. Necesita que exista `adb.exe` para arrancar el servidor ADB. |
+| Captura del mouse en Windows | **Raw Input** (`WM_INPUT`) para leer el movimiento + **gancho de bajo nivel** (`WH_MOUSE_LL`) para bloquearlo en Modo dispositivo | Raw Input da el movimiento crudo del mouse, sin la aceleración de Windows, y sigue llegando aunque el puntero esté quieto. El gancho impide que la PC reciba clics mientras el mouse está en el celular. Windows quita el gancho solo si la app muere (RF-7.3). |
+| Lógica | Biblioteca **`Brinquito.Core`** (net10.0, sin Windows ni ADB), desarrollada con **TDD** | Detección de borde, máquina de estados y protocolo se prueban en milisegundos, en cualquier sistema (RNF-9). |
+| Pruebas | xUnit + coverlet (C#); JUnit 5 + Kover (Kotlin) | Las de siempre en cada ecosistema; Kover ya se usa en Manito. |
+
+Versiones exactas: se fijan al crear los proyectos (Fase 0), tomando la versión estable más reciente de cada paquete.
+
+## 2. Vista general
+
+```mermaid
+flowchart LR
+    subgraph PC["PC con Windows — Brinquito App"]
+        RI[RawMouseInput<br/>WM_INPUT]
+        HK[MouseBlocker<br/>WH_MOUSE_LL]
+        subgraph Core["Brinquito.Core (TDD)"]
+            ED[EdgeDetector]
+            SM[ModeStateMachine<br/>Modo PC / Modo dispositivo]
+            CO[MotionCoalescer<br/>ventana de 4 ms]
+            PR[ProtocolWriter / Reader]
+        end
+        CN[DeviceConnection<br/>AdvancedSharpAdbClient]
+        TR[TrayIcon + Ajustes<br/>WinForms]
+    end
+
+    subgraph Dev["Celular o tablet Android"]
+        AG[Agente<br/>app_process, usuario shell]
+        UH[UhidMouse<br/>/dev/uhid]
+        AN[Android<br/>puntero nativo]
+    end
+
+    RI --> ED --> SM
+    SM -->|"bloquear / liberar"| HK
+    RI --> CO --> PR --> CN
+    CN ==>|"adb forward<br/>TCP 127.0.0.1 ⇄ localabstract:brinquito"| AG
+    AG --> UH --> AN
+    SM --> TR
+```
+
+Dos programas, dos repositorios de pruebas, un protocolo en medio:
+
+- **PC:** lee el mouse, decide si el puntero está en la PC o en el dispositivo y, en Modo dispositivo, manda el movimiento.
+- **Agente:** recibe mensajes y los convierte en reportes de un mouse HID virtual. No sabe nada de bordes ni de Windows.
+
+## 3. Investigación: ¿cómo mover un puntero en Android desde la PC?
+
+Lo primero era saber si basta con ADB o si hace falta algo en el celular. Se compararon seis caminos.
+
+| Opción | Cómo funciona | Latencia | ¿Se ve un puntero? | Qué pide al usuario | Veredicto |
+|--------|---------------|----------|--------------------|---------------------|-----------|
+| **A. `adb shell input`** | Un comando por evento (`input tap`, `input swipe`, `input motionevent`) | Cada comando lanza un proceso y una máquina virtual de Java en el teléfono: del orden de 100–200 ms de sobrecosto, y 300–1000 ms por toque con herramientas comunes [1] | No | Nada | **Descartado.** A 100 ms por evento no hay fluidez posible, y no dibuja puntero. |
+| **B. `sendevent`** | Escribe eventos crudos en `/dev/input/eventN` | También un proceso por evento | No: solo puede imitar dispositivos que ya existen (la pantalla táctil), y no hay ningún mouse | Nada | **Descartado.** |
+| **C. Agente con `InputManager.injectInputEvent`** | Un servidor propio con permisos de ADB inyecta `MotionEvent` de tipo mouse por un socket | Muy baja (un mensaje por socket) | **No.** Android solo dibuja el puntero para un mouse físico; los eventos inyectados no lo muestran. Sirve cuando se espeja la pantalla, que no es este caso. En Xiaomi además pide "Depuración USB (ajustes de seguridad)" [2] | Depuración USB | **Descartado** para el hito 1 (sin puntero visible, el usuario no sabe dónde está). |
+| **D. Agente con mouse virtual UHID** ✅ | El mismo servidor abre `/dev/uhid` y registra un **mouse HID virtual**; luego le manda reportes de movimiento, botones y rueda | Muy baja (un mensaje por socket + una escritura en el kernel) | **Sí, el puntero nativo**: "el puntero desaparece de la computadora y aparece en el dispositivo Android" [3] | Depuración USB | **Recomendado.** |
+| **E. App con servicio de accesibilidad + overlay** | Una app instalada dibuja una flecha en una ventana superpuesta y hace los clics con `dispatchGesture` (así lo hace Project Gameface [4], y Manito) | Movimiento muy fluido (solo se mueve una vista); los clics tardan lo que dura el gesto | Sí, pero dibujado por la app | Instalar un APK y activar Accesibilidad (con "ajustes restringidos" en Android 13+) | **Alternativa.** Sin hover ni rueda real; arrastrar es difícil (Gameface tuvo que inventar su propio arrastre [4]). |
+| **F. AOA (Android Open Accessory) por USB** | La PC se hace pasar por un mouse USB a nivel de cable | Muy baja | Sí | Nada, pero solo por USB | **Descartado.** En Windows no convive con ADB usando el mismo cable [3], y pide controladores USB especiales. |
+
+### Por qué D
+
+1. **Es un mouse de verdad para Android.** Hover, clic derecho como "Atrás", rueda, arrastrar y la velocidad del puntero de los Ajustes de Android funcionan sin código extra.
+2. **No hay nada que instalar ni permisos que activar** aparte de la depuración USB, que ya hace falta para ADB.
+3. **El mismo agente sirve para los hitos siguientes:** un teclado también se puede crear por UHID.
+4. **La parte delicada es pequeña:** abrir `/dev/uhid`, mandar un evento `UHID_CREATE2` con el descriptor HID de un mouse, y luego eventos `UHID_INPUT2` de 4 bytes (botones, X, Y, rueda).
+
+Límites conocidos:
+
+- **Versión mínima de Android.** En Android 6 `/dev/uhid` da "Permission denied" para el usuario `shell`; funciona en Android 10 y 11 [5]. No se confirmó 7, 8 ni 9, así que el mínimo queda en **Android 10** (RNF-6). El POCO F5 Pro y la Galaxy Tab S10 FE tienen versiones mucho más nuevas.
+- **HyperOS.** No hay reportes claros de que UHID necesite el ajuste extra de Xiaomi (ese ajuste es para inyectar eventos, opción C). Se comprueba en el POCO en la tarea **T2.5**, antes de construir la parte de Windows. Si fallara, se activa "Depuración USB (ajustes de seguridad)" y se reinicia el celular [2].
+- **El agente vive mientras viva ADB.** Si se desconecta el cable o se reinicia el celular, hay que volver a lanzarlo. La PC lo hace sola (RF-7.5).
+- **Coincidencia con scrcpy.** scrcpy también ofrece un modo UHID [3]. Brinquito no toma su código ni su diseño: UHID es una función del kernel de Linux que cualquier programa con permisos puede usar, y se programa desde cero con la documentación del kernel. Brinquito, además, no espeja la pantalla.
+
+### Si se prefiere E
+
+Si Mharco prefiere la app con accesibilidad (por ejemplo, para que en el futuro funcione sin cable y sin ADB), cambian §5 y §7: el agente pasa a ser una app Android con un `AccessibilityService`, el puntero se dibuja en una ventana `TYPE_ACCESSIBILITY_OVERLAY` y los clics se convierten en gestos. El lado de Windows (§4) queda igual.
+
+## 4. App de Windows
+
+### 4.1 Componentes
+
+| Componente | Proyecto | Responsabilidad | Requisitos |
+|------------|----------|-----------------|------------|
+| `EdgeDetector` | Core | Dado el rectángulo del escritorio, el borde de salto, la posición del puntero y el movimiento crudo, acumula el empuje hacia afuera y avisa cuándo saltar. | RF-2, RF-3.1, RF-3.2 |
+| `ModeStateMachine` | Core | Estados `SinDispositivo`, `Listo`, `EnDispositivo`, `Pausado`; transiciones por borde, tecla de regreso, canal perdido, sesión bloqueada. Emite órdenes: bloquear, liberar, posicionar puntero. | RF-3, RF-6, RF-7 |
+| `MotionCoalescer` | Core | Suma el movimiento que llega en una ventana de 4 ms y lo entrega como un solo mensaje, guardando el resto si no cabe en 16 bits. Aplica el multiplicador de velocidad sin perder fracciones. | RF-4.2, RF-4.3 |
+| `ProtocolWriter`, `ProtocolReader` | Core | Serializan y leen los mensajes de §6. | RF-4, RNF-3 |
+| `Heartbeat` | Core | Manda latido cada 250 ms y declara el canal perdido si no hay respuesta en 1 s. Reloj inyectable para probarlo. | RF-7.2, RNF-3 |
+| `RawMouseInput` | App | Registra el mouse con Raw Input (`RIDEV_INPUTSINK`, para recibirlo también sin foco) y publica movimientos, botones y rueda. | RF-3, RF-4, RF-5 |
+| `MouseBlocker` | App | Gancho `WH_MOUSE_LL` que, solo en Modo dispositivo, descarta los eventos del mouse para que no lleguen a Windows. El callback solo lee una bandera y devuelve: nunca bloquea ni espera. | RF-3.5 |
+| `CursorHider` | App | En Modo dispositivo, una ventana transparente de 1×1, siempre encima y sin cursor, colocada bajo el puntero quieto. Si la app muere, la ventana desaparece con ella. | RF-3.4, RF-7.3 |
+| `ReturnHotkey` | App | Detecta la tecla de regreso (por defecto `Ctrl` derecho) con un gancho de teclado de bajo nivel. | RF-6.1 |
+| `DeviceConnection` | App | Busca `adb.exe`, arranca el servidor ADB, lista dispositivos, copia y lanza el agente, crea el `forward`, abre el socket y reconecta. | RF-1, RF-7.5 |
+| `TrayApp` | App | Icono, menú y ventana de ajustes; guarda ajustes en `%APPDATA%\Brinquito\ajustes.json`. | RF-8 |
+
+Nada de esto usa `SetSystemCursor` ni `ClipCursor`, porque ambos dejan el cambio puesto si la app se cae, y eso rompería RF-7.3.
+
+### 4.2 Estados
+
+```mermaid
+stateDiagram-v2
+    [*] --> SinDispositivo
+    SinDispositivo --> Listo: agente conectado
+    Listo --> SinDispositivo: canal perdido
+    Listo --> EnDispositivo: empuje en el borde ≥ 30 px
+    EnDispositivo --> Listo: tecla de regreso
+    EnDispositivo --> Listo: canal perdido / sesión bloqueada / Ctrl+Alt+Supr
+    EnDispositivo --> Listo: borde contrario (si T2.6 funciona)
+    Listo --> Pausado: Pausar
+    Pausado --> Listo: Reanudar
+    Pausado --> SinDispositivo: canal perdido
+```
+
+Al pasar de `EnDispositivo` a cualquier otro estado, primero se **libera** el mouse (bandera del gancho en falso, se quita la ventana de `CursorHider`) y después se hace lo demás. Así, aunque lo que sigue falle, el usuario ya tiene su mouse.
+
+### 4.3 Cruce del borde
+
+```mermaid
+sequenceDiagram
+    participant M as Mouse
+    participant RI as RawMouseInput
+    participant ED as EdgeDetector
+    participant SM as ModeStateMachine
+    participant HK as MouseBlocker
+    participant AG as Agente
+
+    M->>RI: movimiento (+12, 0)
+    RI->>ED: puntero en x = borde, dx = +12
+    ED-->>ED: empuje acumulado 12 px
+    M->>RI: movimiento (+20, -1)
+    RI->>ED: dx = +20
+    ED->>SM: saltar (empuje 32 px ≥ 30)
+    SM->>HK: bloquear
+    SM->>SM: guardar punto de salida, ocultar puntero
+    M->>RI: movimiento (+5, +3)
+    RI->>AG: MOVER(+5, +3)
+    AG-->>AG: UHID_INPUT2
+```
+
+Reglas del `EdgeDetector`:
+
+- El empuje solo cuenta si el puntero ya está en el último píxel del borde de salto y el movimiento apunta hacia afuera.
+- Un movimiento hacia adentro o una pausa de más de 300 ms reinicia el empuje.
+- Con un botón presionado no se acumula empuje (RF-3.3).
+- El borde es el del rectángulo virtual de todos los monitores, pero solo en los tramos donde no hay otro monitor al lado.
+
+### 4.4 Volver a la PC
+
+**Decisión abierta para Mharco.** Con un mouse relativo, la PC manda "muévete +5, +3", pero no sabe dónde terminó el puntero en el dispositivo (Android aplica su propia velocidad y aceleración). Por eso no se puede saber, desde la PC, cuándo el puntero toca el borde del celular.
+
+| Opción | Cómo se siente | Costo |
+|--------|----------------|-------|
+| **1. Tecla de regreso** (propuesta para el MVP) | Se presiona `Ctrl` derecho y el mouse vuelve | Simple y fiable. |
+| **2. Borde contrario, con posición leída en el dispositivo** | Como en una segunda pantalla: se empuja el puntero hacia la PC y vuelve | El agente tendría que conocer la posición del puntero de Android. Se investiga en **T2.6** (por ejemplo, con la información de `dumpsys input` o una API interna). Si no hay una forma rápida (≤ 20 ms) en los dos equipos, se queda en la opción 1. |
+| **3. Borde contrario, con posición estimada en la PC** | Igual que la 2, pero a veces vuelve antes o después de tocar el borde | La PC suma el movimiento y lo limita al tamaño de la pantalla del dispositivo. Falla cuando Android acelera el puntero. No se recomienda. |
+
+## 5. Agente Android
+
+### 5.1 Arranque
+
+La PC ejecuta, en este orden:
+
+1. `adb push brinquito-agente.jar /data/local/tmp/` (solo si cambió; se compara el hash con un archivo junto al jar).
+2. `adb shell CLASSPATH=/data/local/tmp/brinquito-agente.jar app_process / dev.brinquito.agente.Main <versión>`
+3. `adb forward tcp:0 localabstract:brinquito` (puerto libre elegido por ADB) y conexión TCP a `127.0.0.1:<puerto>`.
+
+El agente comprueba que la versión que le pasa la PC coincide con la suya; si no, responde un error y se cierra, para que la PC copie el jar correcto.
+
+### 5.2 Componentes
+
+| Componente | Responsabilidad | Requisitos |
+|------------|-----------------|------------|
+| `Main` | Lee argumentos, abre el socket local `brinquito` (`LocalServerSocket`), acepta **una** conexión y se cierra cuando esa conexión termina. | RF-1, RNF-7 |
+| `ProtocolReader`, `ProtocolWriter` | Lado Kotlin del protocolo de §6, probado con los mismos vectores de bytes que el lado C#. | RF-4 |
+| `HidMouseDescriptor` | Descriptor de reporte HID de un mouse de 3 botones con X, Y y rueda relativos (8 bits con signo cada uno). | RF-4, RF-5 |
+| `UhidEventEncoder` | Construye en bytes los eventos `UHID_CREATE2` (nombre "Brinquito Mouse", bus virtual, descriptor) e `UHID_INPUT2` (reporte de 4 bytes), y `UHID_DESTROY`. Lógica pura, con TDD. | RF-4, RF-5 |
+| `UhidMouse` | Abre `/dev/uhid`, escribe los eventos y lee (y descarta) los que manda el kernel para que su cola no se llene. Parte un `MOVER` de más de ±127 en varios reportes. | RF-4 |
+| `Heartbeat` | Responde los latidos con eco de la marca de tiempo (sirve para medir la latencia, T5.3). | RNF-1, RNF-3 |
+
+Al cerrarse (fin de la conexión, error o señal), el agente manda `UHID_DESTROY` para que el puntero desaparezca del dispositivo.
+
+### 5.3 Flujo dentro del agente
+
+```mermaid
+sequenceDiagram
+    participant PC as Brinquito (PC)
+    participant AG as Agente
+    participant K as Kernel (/dev/uhid)
+    participant A as Android
+
+    PC->>AG: HOLA(versión)
+    AG->>K: UHID_CREATE2 (descriptor de mouse)
+    K->>A: nuevo dispositivo "Brinquito Mouse"
+    AG-->>PC: LISTO
+    loop Modo dispositivo
+        PC->>AG: MOVER(dx, dy)
+        AG->>K: UHID_INPUT2 [botones, dx, dy, 0]
+        K->>A: el puntero nativo se mueve
+    end
+    PC->>AG: CHAU (o se corta el socket)
+    AG->>K: UHID_DESTROY
+```
+
+Detalle: Android oculta el puntero de un mouse que lleva unos segundos quieto, y un `MOVER(0, 0)` no cuenta como movimiento. Por eso, al entrar en Modo dispositivo, la PC manda `MOVER(+1, 0)` y enseguida `MOVER(-1, 0)`: el puntero aparece sin desplazarse.
+
+## 6. Protocolo
+
+Todos los números en *little-endian*. Cada mensaje empieza con un byte de tipo y tiene tamaño fijo según el tipo, así no hacen falta separadores.
+
+| Tipo | Nombre | Sentido | Carga | Tamaño total |
+|------|--------|---------|-------|--------------|
+| `0x01` | `HOLA` | PC → agente | versión del protocolo (u16) | 3 |
+| `0x02` | `LISTO` | agente → PC | versión de Android (u8), ancho y alto de la pantalla (u16, u16) | 6 |
+| `0x03` | `ERROR` | agente → PC | código (u8) | 2 |
+| `0x10` | `MOVER` | PC → agente | dx (i16), dy (i16) | 5 |
+| `0x11` | `BOTONES` | PC → agente | máscara: bit 0 izquierdo, 1 derecho, 2 central (u8) | 2 |
+| `0x12` | `RUEDA` | PC → agente | pasos verticales (i8) | 2 |
+| `0x20` | `LATIDO` | ambos | marca de tiempo de la PC en µs (u64) | 9 |
+| `0x21` | `ECO` | agente → PC | la marca recibida (u64) + cuándo se escribió en UHID, en µs del agente (u64) | 17 |
+| `0x7F` | `CHAU` | PC → agente | — | 1 |
+
+Reglas:
+
+- Un tipo desconocido es un error de protocolo: el agente responde `ERROR` y cierra. Así un desfase de versiones nunca mueve el puntero a lo loco.
+- `MOVER` lleva el movimiento **ya multiplicado** por la velocidad; el agente no tiene ajustes.
+- Los botones se mandan como estado completo, no como "presionar/soltar", para que un mensaje perdido no deje un botón pegado. Al salir de Modo dispositivo la PC manda `BOTONES(0)`.
+- El socket TCP lleva `NoDelay = true` para que Windows no retenga mensajes pequeños.
+
+## 7. Estructura del repositorio
+
+```
+brinquito-app/
+├─ specs/                     ← esta especificación
+├─ windows/
+│  ├─ Brinquito.sln
+│  ├─ src/Brinquito.Core/      ← net10.0, sin dependencias de Windows (TDD)
+│  ├─ src/Brinquito.App/       ← net10.0-windows, WinForms, Raw Input, ganchos, ADB
+│  └─ tests/Brinquito.Core.Tests/
+├─ agente/                    ← Kotlin (JVM) + tarea Gradle que genera el .jar con d8
+│  ├─ src/main/kotlin/dev/brinquito/agente/
+│  └─ src/test/kotlin/...
+├─ protocolo/vectores.json    ← mensajes de ejemplo en bytes, usados por las pruebas de los dos lados
+├─ docs/
+└─ .github/workflows/ci.yml
+```
+
+El jar del agente se incluye como recurso en `Brinquito.App` al compilar, así el usuario descarga un solo programa.
+
+## 8. Pruebas (TDD)
+
+Cada tarea de código empieza por su prueba en rojo (ver [tasks.md](tasks.md)).
+
+| Nivel | Qué cubre | Dónde corre |
+|-------|-----------|-------------|
+| Unitarias C# | `EdgeDetector`, `ModeStateMachine`, `MotionCoalescer`, protocolo, `Heartbeat` con reloj falso | CI (Linux y Windows) y el entorno de Claude |
+| Unitarias Kotlin | `UhidEventEncoder` (bytes exactos de `UHID_CREATE2` e `UHID_INPUT2`), `HidMouseDescriptor`, protocolo, partición de movimientos grandes | CI y el entorno de Claude |
+| Contrato | Los dos lados leen y escriben `protocolo/vectores.json` y deben dar los mismos bytes | CI |
+| Integración PC | `DeviceConnection` contra un agente falso en TCP (sin ADB) | CI |
+| En los equipos | Puntero visible, fluidez, latencia, desconexiones | Mharco, con la laptop, el POCO y la tablet (lista en `docs/pruebas-hito1.md`) |
+
+## 9. CI con GitHub Actions
+
+`.github/workflows/ci.yml`, en cada push y pull request:
+
+```mermaid
+flowchart LR
+    P[push / PR] --> W[Job windows<br/>windows-latest]
+    P --> A[Job agente<br/>ubuntu-latest]
+    A -->|"artefacto brinquito-agente.jar"| W
+    W --> W1[dotnet test + cobertura ≥ 80 % en Core]
+    W1 --> W2[dotnet publish Brinquito.App<br/>con el jar incluido]
+    W2 --> W3[subir Brinquito.zip]
+    A --> A1[gradle test + koverVerify ≥ 80 %]
+    A1 --> A2[gradle agenteJar con d8]
+```
+
+Solo compila y prueba: no publica versiones. Las versiones (Releases de GitHub) se planean al final del hito, como en Manito.
+
+## 10. Fuentes
+
+1. Artículo sobre el costo de automatizar Android con ADB (NeuralBridge, HackerNoon): <https://hackernoon.com/i-built-a-100x-faster-android-automation-tool-because-ai-agents-deserve-better>
+2. Nota de scrcpy sobre el permiso `INJECT_EVENTS` en Xiaomi: <https://git.blob42.xyz/Archives/scrcpy/commit/992b4922fe32fd5bf96d0df204300f7c35f120fe>
+3. Documentación de modos de mouse de scrcpy (SDK, UHID, AOA): <https://github.com/Genymobile/scrcpy/blob/master/doc/mouse.md>
+4. Project Gameface en Android (cursor con servicio de accesibilidad): <https://developers.googleblog.com/en/project-gameface-launches-on-android/>
+5. Pull request de UHID en scrcpy, con pruebas en Android 6, 10 y 11: <https://github.com/Genymobile/scrcpy/pull/4473>
+6. AdvancedSharpAdbClient (NuGet 3.7.17, Apache-2.0): <https://www.nuget.org/packages/AdvancedSharpAdbClient>
