@@ -16,14 +16,18 @@ Cómo usarla: en cada fase, se copia la tabla correspondiente al PR que la cierr
 
 Paso a paso en [prototipo-uhid.md](prototipo-uhid.md).
 
+Probado el 2026-12-30 en el POCO F5 Pro; la tablet queda pendiente para cuando Mharco la tenga a mano.
+
 | # | Prueba | POCO | Tablet |
 |---|--------|------|--------|
-| P0.1 | `PruebaUhid` abre `/dev/uhid` sin activar nada extra | | |
-| P0.2 | Aparece el puntero nativo | | |
-| P0.3 | Dibuja los círculos con suavidad | | |
-| P0.4 | El puntero desaparece al terminar | | |
-| P0.5 | Tiempo por escritura (mediana / p95 / máximo) | | |
-| P0.6 | ¿Hizo falta "Depuración USB (ajustes de seguridad)"? | | ➖ |
+| P0.1 | `PruebaUhid` abre `/dev/uhid` sin activar nada extra | ✅ vía `android.system.Os` | pendiente |
+| P0.2 | Aparece el puntero nativo | ✅ flecha de mouse de Android | pendiente |
+| P0.3 | Dibuja los círculos con suavidad | ✅ | pendiente |
+| P0.4 | El puntero desaparece al terminar | ✅ (`UHID_CLOSE`) | pendiente |
+| P0.5 | Tiempo por escritura (mediana / p95 / máximo) | 217 µs / 750 µs / 1856 µs | pendiente |
+| P0.6 | ¿Hizo falta "Depuración USB (ajustes de seguridad)"? | ✅ No: funcionó con ese ajuste apagado | ➖ |
+
+Salida del POCO: `UHID_START` al crear el mouse, `UHID_OPEN` (Android lo tomó) y `UHID_CLOSE` al quitarlo.
 
 ## P1. Conexión (Fase 3)
 
