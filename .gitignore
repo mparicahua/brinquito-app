@@ -1,0 +1,26 @@
+# --- .NET / Visual Studio (windows/) ---
+bin/
+obj/
+.vs/
+*.user
+*.suo
+TestResults/
+publicar/
+# El CI copia aquí el agente antes de publicar (design.md §7).
+windows/src/Brinquito.App/Recursos/brinquito-agente.jar
+
+# --- Gradle / Kotlin (agente/) ---
+.gradle/
+build/
+.kotlin/
+!agente/gradle/wrapper/gradle-wrapper.jar
+local.properties
+
+# --- Editores ---
+.idea/
+*.iml
+.vscode/
+
+# --- Sistema ---
+.DS_Store
+Thumbs.db

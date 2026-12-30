@@ -1,0 +1,19 @@
+<!--
+  Adaptador ADB: implementa IDeviceManager e IDeviceChannel del núcleo con AdvancedSharpAdbClient
+  (ADR 0004, ADR 0005). Multiplataforma: sus pruebas de integración corren con un agente falso en TCP.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Brinquito.Adb</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Brinquito.Core\Brinquito.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="AdvancedSharpAdbClient" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Brinquito.Adb.Tests" />
+  </ItemGroup>
+</Project>

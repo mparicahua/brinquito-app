@@ -1,0 +1,26 @@
+<!--
+  App de Windows: punto de entrada, icono en el área de notificación y ventana de ajustes (WinForms).
+  Es la "raíz de composición": el único proyecto que conoce a todos y los conecta (ADR 0004).
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Brinquito.App</RootNamespace>
+    <AssemblyName>Brinquito</AssemblyName>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Brinquito.Core\Brinquito.Core.csproj" />
+    <ProjectReference Include="..\Brinquito.Adb\Brinquito.Adb.csproj" />
+    <ProjectReference Include="..\Brinquito.Windows\Brinquito.Windows.csproj" />
+  </ItemGroup>
+  <!--
+    El agente (agente/, Kotlin) se incluye dentro del .exe para que el usuario descargue un solo programa
+    (design.md §7). El CI lo deja en Recursos/ antes de publicar; en una compilación local sin el jar, se omite.
+  -->
+  <ItemGroup Condition="Exists('Recursos\brinquito-agente.jar')">
+    <EmbeddedResource Include="Recursos\brinquito-agente.jar" LogicalName="brinquito-agente.jar" />
+  </ItemGroup>
+</Project>
