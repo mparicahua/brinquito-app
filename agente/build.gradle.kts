@@ -24,7 +24,9 @@ kotlin {
 dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.junit.jupiter.params)
     testImplementation(libs.assertj.core)
+    testImplementation(libs.org.json)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
@@ -37,7 +39,7 @@ tasks.test {
 }
 
 // Cobertura mínima de la lógica del agente: 80 % de líneas (RNF-9).
-// Se excluye solo el código que necesita un Android de verdad (abrir /dev/uhid y los main);
+// Se excluye solo el código que necesita un Android de verdad (/dev/uhid, el socket local y los main);
 // eso se prueba en los equipos con docs/prototipo-uhid.md y docs/pruebas-hito1.md.
 kover {
     reports {
@@ -46,6 +48,8 @@ kover {
                 classes(
                     "dev.brinquito.agente.Main",
                     "dev.brinquito.agente.uhid.UhidDevice*",
+                    "dev.brinquito.agente.servidor.MouseUhid*",
+                    "dev.brinquito.agente.servidor.SocketLocal*",
                     "dev.brinquito.agente.prototipo.PruebaUhid*",
                 )
             }
