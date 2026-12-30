@@ -1,7 +1,7 @@
 # Brinquito App — Plan de tareas (primer hito)
 
 > Documento 3 de 3. Cómo se construye lo que piden [requirements.md](requirements.md) con el diseño de [design.md](design.md).
-> Estado: borrador v0.2 (2026-12-30): Fase 0 hecha en el PR 2, salvo proteger `main` (T0.6) y la prueba rápida de UHID en los equipos (T0.7).
+> Estado: borrador v0.3 (2026-12-30): Fase 0 hecha, salvo proteger `main` (T0.6). UHID probado en el POCO (T0.7); la tablet queda pendiente. Siguiente: Fase 1.
 > Hito 1: **el mouse cruza el borde de la PC y mueve un puntero en el celular de forma fluida**, con clics, rueda y una forma segura de volver.
 
 ## Cómo leer este plan
@@ -30,7 +30,8 @@ Objetivo: los dos proyectos compilan, el CI corre desde el primer commit de cód
 - [x] **T0.4** Tarea Gradle `agenteJar`: pasa las clases y la biblioteca de Kotlin por `d8` (de las build-tools del Android SDK) y genera `brinquito-agente.jar` con `classes.dex`. — Verificación: en el CI, el jar contiene `classes.dex`. **[Claude + CI]** (PR 2)
 - [x] **T0.5** `.github/workflows/ci.yml` con tres jobs: agente (Ubuntu), núcleo y adaptador ADB en Linux, y app en `windows-latest` (compila, pruebas, cobertura ≥ 80 % del núcleo, publica con el agente incluido y sube `Brinquito.zip`). — Verificación: el workflow pasa en el PR 2. **[Claude + CI]** (RNF-10)
 - [ ] **T0.6** Proteger `main`: exigir que el CI pase antes de fusionar (Settings → Branches → regla para `main` → *Require status checks to pass* con los tres jobs de CI). — Verificación: un PR con una prueba rota no se puede fusionar. **[Mharco]** (ajuste del repositorio en GitHub)
-- [ ] **T0.7** **Prueba rápida de UHID en los equipos.** El prototipo `PruebaUhid` (agente) y la guía [docs/prototipo-uhid.md](../docs/prototipo-uhid.md) ya están (**[Claude]**, PR 2). Falta correrlo en el POCO F5 Pro y en la Galaxy Tab S10 FE. — Verificación: en los dos aparece el puntero nativo, dibuja los círculos con suavidad y desaparece al final; resultados en la tabla P0 de [docs/pruebas-hito1.md](../docs/pruebas-hito1.md). **[Mharco]** (RNF-6, [ADR 0008](../docs/adr/0008-probar-uhid-antes-de-windows.md))
+- [x] **T0.7** **Prueba rápida de UHID en los equipos.** ✅ **POCO F5 Pro (2026-12-30):** aparece el puntero nativo, dibuja los círculos y desaparece; 217 µs de mediana por escritura; sin activar "Depuración USB (ajustes de seguridad)". La Galaxy Tab S10 FE queda pendiente (Mharco decidió seguir con el POCO). Prototipo `PruebaUhid` y guía [docs/prototipo-uhid.md](../docs/prototipo-uhid.md) (**[Claude]**, PR 2). — Verificación: en los dos aparece el puntero nativo, dibuja los círculos con suavidad y desaparece al final; resultados en la tabla P0 de [docs/pruebas-hito1.md](../docs/pruebas-hito1.md). **[Mharco]** (RNF-6, [ADR 0008](../docs/adr/0008-probar-uhid-antes-de-windows.md))
+- [ ] **T0.7b** Repetir la prueba rápida de UHID en la Galaxy Tab S10 FE cuando esté a mano y anotarla en la tabla P0. No bloquea la Fase 1. **[Mharco]** (RNF-6)
 
 > **Punto de control:** si T0.7 falla en algún equipo, se para aquí y se decide con Mharco (ajustes del equipo o plan B, design.md §3 opción E).
 
