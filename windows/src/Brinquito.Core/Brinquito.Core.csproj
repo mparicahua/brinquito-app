@@ -1,0 +1,14 @@
+<!--
+  Núcleo de Brinquito: lógica pura en C#, sin Windows, sin ADB y sin paquetes NuGet (ADR 0004).
+  Aquí viven el modelo, los puertos (interfaces) y, desde la Fase 1, el protocolo, EdgeDetector,
+  ModeStateMachine, MotionCoalescer y Heartbeat. Se desarrolla con TDD.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Brinquito.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Brinquito.Core.Tests" />
+  </ItemGroup>
+</Project>

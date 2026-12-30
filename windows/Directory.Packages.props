@@ -1,0 +1,13 @@
+<!-- Versiones de los paquetes NuGet en un solo lugar (gestión central). Estables más recientes al 2026-12-30. -->
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Adaptador ADB (design.md §1). -->
+    <PackageVersion Include="AdvancedSharpAdbClient" Version="3.7.17" />
+    <!-- Pruebas: xUnit v3 sobre Microsoft.Testing.Platform, cobertura con coverlet. -->
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,154 @@
+# Integración continua de Brinquito App (design.md §9, RNF-10, docs/estrategia-de-pruebas.md).
+# Solo compila y prueba: no publica versiones.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  agente:
+    name: Agente (Kotlin) — pruebas, cobertura y jar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: agente
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Preparar Gradle (con caché)
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Pruebas y estilo (JUnit 5 + ktlint)
+        run: ./gradlew test ktlintCheck --stacktrace
+
+      - name: Cobertura (Kover, mínimo 80 %)
+        run: ./gradlew koverVerify koverXmlReport koverHtmlReport --stacktrace
+
+      # d8 sale de las build-tools del Android SDK que ya trae el runner de GitHub (ANDROID_HOME).
+      - name: Generar brinquito-agente.jar (d8)
+        run: ./gradlew agenteJar --stacktrace
+
+      - name: Subir el agente
+        uses: actions/upload-artifact@v7
+        with:
+          name: brinquito-agente
+          path: agente/build/libs/brinquito-agente.jar
+          if-no-files-found: error
+
+      - name: Subir el reporte de cobertura del agente
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cobertura-agente
+          path: agente/build/reports/kover/
+          if-no-files-found: ignore
+
+  nucleo-linux:
+    name: Núcleo y adaptador ADB en Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar .NET (versión de windows/global.json)
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: windows/global.json
+
+      # Comprueba que el núcleo y el adaptador ADB no dependen de Windows (ADR 0004).
+      - name: Pruebas del núcleo
+        run: dotnet test --project tests/Brinquito.Core.Tests -c Release
+
+      - name: Pruebas del adaptador ADB
+        run: dotnet test --project tests/Brinquito.Adb.Tests -c Release
+
+  windows:
+    name: App de Windows — compilación, pruebas, cobertura y zip
+    runs-on: windows-latest
+    needs: agente
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: windows
+        shell: pwsh
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar .NET (versión de windows/global.json)
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: windows/global.json
+
+      - name: Traer el agente del job anterior
+        uses: actions/download-artifact@v7
+        with:
+          name: brinquito-agente
+          path: windows/src/Brinquito.App/Recursos
+
+      - name: Compilar todo (advertencias = errores)
+        run: dotnet build Brinquito.sln -c Release
+
+      - name: Pruebas del adaptador ADB
+        run: dotnet test --project tests/Brinquito.Adb.Tests -c Release --no-build
+
+      - name: Pruebas del núcleo con cobertura (mínimo 80 % de líneas en Brinquito.Core)
+        run: >
+          dotnet test --project tests/Brinquito.Core.Tests -c Release --no-build
+          --coverlet --coverlet-include "[Brinquito.Core]*"
+          --coverlet-output-format cobertura --coverlet-threshold 80
+
+      - name: Publicar Brinquito.App (win-x64)
+        run: dotnet publish src/Brinquito.App -c Release -r win-x64 --self-contained false -o publicar
+
+      - name: Comprobar que el agente quedó dentro de Brinquito.dll
+        run: |
+          $fs = [System.IO.File]::OpenRead((Resolve-Path publicar/Brinquito.dll))
+          try {
+            $pe = [System.Reflection.PortableExecutable.PEReader]::new($fs)
+            $md = [System.Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
+            $nombres = $md.ManifestResources | ForEach-Object { $md.GetString($md.GetManifestResource($_).Name) }
+          } finally { $fs.Dispose() }
+          if ($nombres -notcontains 'brinquito-agente.jar') { throw "El agente no está incluido en Brinquito.dll ($nombres)" }
+          Write-Host 'El agente está incluido.'
+
+      - name: Subir Brinquito.zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: Brinquito
+          path: windows/publicar/
+          if-no-files-found: error
+
+      - name: Subir el reporte de cobertura del núcleo
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cobertura-nucleo
+          path: windows/tests/Brinquito.Core.Tests/bin/Release/net10.0/TestResults/
+          if-no-files-found: ignore

@@ -2,21 +2,21 @@
 
 > Documento 2 de 3. Responde *cómo* se cumplen los requisitos de [requirements.md](requirements.md).
 > Las tareas para construirlo están en [tasks.md](tasks.md).
-> Estado: borrador v0.3 (2026-12-30): decididos el mecanismo del puntero (UHID) y la vuelta a la PC (tecla de regreso). Alcance: primer hito.
+> Estado: borrador v0.4 (2026-12-30): decididos el mecanismo del puntero (UHID) y la vuelta a la PC (tecla de regreso); capas, reglas y decisiones en [docs/arquitectura.md](../docs/arquitectura.md) y [docs/adr/](../docs/adr/). Alcance: primer hito.
 
 ## 1. Decisiones principales
 
 | Decisión | Elección | Por qué |
 |----------|----------|---------|
 | Cómo aparece el puntero en Android | **Mouse virtual por UHID** (`/dev/uhid`), creado por un agente que corre con permisos de ADB | Android lo trata como un mouse USB real: dibuja su puntero nativo, con hover, clic derecho y rueda. No hay que instalar una app ni activar accesibilidad. Ver §3. |
-| Agente en el dispositivo | **Kotlin**, compilado a un `.jar` con `d8` y ejecutado con `app_process` como usuario `shell` | Es la forma estándar de correr código con permisos de ADB sin instalar nada. Kotlin, como en Manito. |
+| Agente en el dispositivo | **Kotlin**, compilado a un `.jar` con `d8` y ejecutado con `app_process` como usuario `shell` | Es la forma estándar de correr código con permisos de ADB sin instalar nada. Kotlin, como en Manito. Sin compilar contra `android.jar` ([ADR 0009](../docs/adr/0009-agente-sin-android-jar.md)). |
 | Canal PC ↔ agente | Socket local abstracto de Android (`localabstract:brinquito`) + `adb forward` a un puerto TCP de `127.0.0.1` en la PC | Un solo proceso `adb` abierto, sin abrir puertos de red en el celular (RNF-7). El costo por mensaje es el de un socket, no el de lanzar un comando. |
 | Protocolo | Binario propio, mensajes de tamaño fijo (§6) | Mínima latencia y fácil de probar byte a byte en los dos lados. |
 | App de Windows | **C# / .NET 10** (LTS), interfaz **WinForms** con icono en el área de notificación | WinForms ya lo conoce Mharco y basta para una ventana chica de ajustes; la lógica no depende de la interfaz (se puede cambiar a WPF sin tocar el núcleo). |
 | Hablar con ADB desde C# | **AdvancedSharpAdbClient** (NuGet, Apache-2.0): listar dispositivos, copiar el agente, ejecutar comandos y `CreateForward` | Habla el protocolo del servidor ADB directamente, sin lanzar `adb.exe` en cada paso. Necesita que exista `adb.exe` para arrancar el servidor ADB. |
 | Captura del mouse en Windows | **Raw Input** (`WM_INPUT`) para leer el movimiento + **gancho de bajo nivel** (`WH_MOUSE_LL`) para bloquearlo en Modo dispositivo | Raw Input da el movimiento crudo del mouse, sin la aceleración de Windows, y sigue llegando aunque el puntero esté quieto. El gancho impide que la PC reciba clics mientras el mouse está en el celular. Windows quita el gancho solo si la app muere (RF-7.3). |
 | Lógica | Biblioteca **`Brinquito.Core`** (net10.0, sin Windows ni ADB), desarrollada con **TDD** | Detección de borde, máquina de estados y protocolo se prueban en milisegundos, en cualquier sistema (RNF-9). |
-| Pruebas | xUnit + coverlet (C#); JUnit 5 + Kover (Kotlin) | Las de siempre en cada ecosistema; Kover ya se usa en Manito. |
+| Pruebas | xUnit v3 sobre Microsoft.Testing.Platform + coverlet (C#); JUnit 5 + Kover (Kotlin) | Las de siempre en cada ecosistema; Kover ya se usa en Manito ([ADR 0010](../docs/adr/0010-xunit-v3-y-microsoft-testing-platform.md)). |
 
 Versiones exactas: se fijan al crear los proyectos (Fase 0), tomando la versión estable más reciente de cada paquete.
 
@@ -243,19 +243,23 @@ Reglas:
 
 ## 7. Estructura del repositorio
 
+Detalle de cada capa y sus reglas en [docs/arquitectura.md](../docs/arquitectura.md) ([ADR 0004](../docs/adr/0004-capas-con-puertos-y-adaptadores.md)).
+
 ```
 brinquito-app/
 ├─ specs/                     ← esta especificación
+├─ docs/                      ← arquitectura, ADR, estrategia de pruebas, pruebas a mano, prototipo UHID
 ├─ windows/
 │  ├─ Brinquito.sln
-│  ├─ src/Brinquito.Core/      ← net10.0, sin dependencias de Windows (TDD)
-│  ├─ src/Brinquito.App/       ← net10.0-windows, WinForms, Raw Input, ganchos, ADB
-│  └─ tests/Brinquito.Core.Tests/
+│  ├─ src/Brinquito.Core/      ← net10.0, sin dependencias: modelo, puertos y lógica (TDD)
+│  ├─ src/Brinquito.Adb/       ← net10.0, adaptador ADB (AdvancedSharpAdbClient)
+│  ├─ src/Brinquito.Windows/   ← net10.0-windows, Raw Input, ganchos, puntero oculto
+│  ├─ src/Brinquito.App/       ← net10.0-windows, WinForms, raíz de composición
+│  └─ tests/Brinquito.Core.Tests/, tests/Brinquito.Adb.Tests/
 ├─ agente/                    ← Kotlin (JVM) + tarea Gradle que genera el .jar con d8
 │  ├─ src/main/kotlin/dev/brinquito/agente/
 │  └─ src/test/kotlin/...
-├─ protocolo/vectores.json    ← mensajes de ejemplo en bytes, usados por las pruebas de los dos lados
-├─ docs/
+├─ protocolo/vectores.json    ← mensajes de ejemplo en bytes, usados por las pruebas de los dos lados (Fase 1)
 └─ .github/workflows/ci.yml
 ```
 
@@ -263,7 +267,7 @@ El jar del agente se incluye como recurso en `Brinquito.App` al compilar, así e
 
 ## 8. Pruebas (TDD)
 
-Cada tarea de código empieza por su prueba en rojo (ver [tasks.md](tasks.md)).
+Cada tarea de código empieza por su prueba en rojo (ver [tasks.md](tasks.md)). Estrategia completa, con la matriz requisito → prueba: [docs/estrategia-de-pruebas.md](../docs/estrategia-de-pruebas.md).
 
 | Nivel | Qué cubre | Dónde corre |
 |-------|-----------|-------------|
@@ -271,22 +275,24 @@ Cada tarea de código empieza por su prueba en rojo (ver [tasks.md](tasks.md)).
 | Unitarias Kotlin | `UhidEventEncoder` (bytes exactos de `UHID_CREATE2` e `UHID_INPUT2`), `HidMouseDescriptor`, protocolo, partición de movimientos grandes | CI y el entorno de Claude |
 | Contrato | Los dos lados leen y escriben `protocolo/vectores.json` y deben dar los mismos bytes | CI |
 | Integración PC | `DeviceConnection` contra un agente falso en TCP (sin ADB) | CI |
+| Reglas de arquitectura | El núcleo no usa Windows, red ni ADB; cada adaptador solo depende del núcleo | CI (Linux y Windows) |
 | En los equipos | Puntero visible, fluidez, latencia, desconexiones | Mharco, con la laptop, el POCO y la tablet (lista en `docs/pruebas-hito1.md`) |
 
 ## 9. CI con GitHub Actions
 
-`.github/workflows/ci.yml`, en cada push y pull request:
+`.github/workflows/ci.yml`, en cada pull request y en cada push a `main`:
 
 ```mermaid
 flowchart LR
-    P[push / PR] --> W[Job windows<br/>windows-latest]
-    P --> A[Job agente<br/>ubuntu-latest]
-    A -->|"artefacto brinquito-agente.jar"| W
-    W --> W1[dotnet test + cobertura ≥ 80 % en Core]
+    P[push a main / PR] --> A[Job agente<br/>ubuntu-latest]
+    P --> L[Job nucleo-linux<br/>ubuntu-latest]
+    A -->|"artefacto brinquito-agente.jar"| W[Job windows<br/>windows-latest]
+    A --> A1[gradle test + ktlint + koverVerify ≥ 80 %]
+    A1 --> A2[gradle agenteJar con d8]
+    L --> L1[dotnet test Core y Adb en Linux]
+    W --> W1[dotnet build + test, cobertura ≥ 80 % en Core]
     W1 --> W2[dotnet publish Brinquito.App<br/>con el jar incluido]
     W2 --> W3[subir Brinquito.zip]
-    A --> A1[gradle test + koverVerify ≥ 80 %]
-    A1 --> A2[gradle agenteJar con d8]
 ```
 
 Solo compila y prueba: no publica versiones. Las versiones (Releases de GitHub) se planean al final del hito, como en Manito.
