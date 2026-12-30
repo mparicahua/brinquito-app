@@ -84,18 +84,17 @@ fun androidSdk(): File? {
         .firstOrNull { it.isDirectory }
 }
 
-fun versionMasAlta(dir: File): File? =
+/** La versión estable más alta de [dir] (ignora betas y candidatas, como "android-38.0-beta1" o "37.0.0-rc1"). */
+fun versionMasAlta(
+    dir: File,
+    estable: Regex,
+): File? =
     dir
         .listFiles()
-        ?.filter { it.isDirectory }
-        ?.maxByOrNull { f ->
-            f.name
-                .split('.', '-')
-                .map { it.toIntOrNull() ?: 0 }
-                .fold(0L) { acc, n -> acc * 1000 + n }
-        }
+        ?.filter { it.isDirectory && estable.matches(it.name) }
+        ?.maxByOrNull { f -> Regex("\\d+").findAll(f.name).map { it.value.toLong() }.fold(0L) { acc, n -> acc * 1000 + n } }
 
-val agenteJar by tasks.registering(JavaExec::class) {
+tasks.register<JavaExec>("agenteJar") {
     group = "build"
     description = "Genera build/libs/brinquito-agente.jar (con classes.dex) para correr con app_process."
     dependsOn(tasks.named("jar"))
@@ -114,9 +113,9 @@ val agenteJar by tasks.registering(JavaExec::class) {
                     "(o descarga el artefacto brinquito-agente del CI).",
             )
         val buildTools =
-            versionMasAlta(File(sdk, "build-tools"))
+            versionMasAlta(File(sdk, "build-tools"), Regex("""\d+\.\d+\.\d+"""))
                 ?: throw GradleException("El Android SDK en $sdk no tiene build-tools.")
-        val plataforma = versionMasAlta(File(sdk, "platforms"))
+        val plataforma = versionMasAlta(File(sdk, "platforms"), Regex("""android-\d+"""))
         classpath = files(File(buildTools, "lib/d8.jar"))
         val argumentos =
             mutableListOf("--release", "--min-api", "29", "--output", salida.get().asFile.absolutePath)

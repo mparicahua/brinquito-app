@@ -1,7 +1,7 @@
 # Brinquito App — Plan de tareas (primer hito)
 
 > Documento 3 de 3. Cómo se construye lo que piden [requirements.md](requirements.md) con el diseño de [design.md](design.md).
-> Estado: borrador v0.1 (2026-12-30).
+> Estado: borrador v0.2 (2026-12-30): Fase 0 hecha en el PR 2, salvo proteger `main` (T0.6) y la prueba rápida de UHID en los equipos (T0.7).
 > Hito 1: **el mouse cruza el borde de la PC y mueve un puntero en el celular de forma fluida**, con clics, rueda y una forma segura de volver.
 
 ## Cómo leer este plan
@@ -13,21 +13,26 @@
   - **[Claude]**: se comprueba sin el celular ni Windows: código, pruebas unitarias, CI en GitHub Actions.
   - **[Mharco]**: hay que probarlo en la laptop con Windows, el POCO F5 Pro o la Galaxy Tab S10 FE.
 - Cada tarea cita los requisitos que cumple (RF-x, RNF-x).
-- **Riesgo primero:** la Fase 2 prueba en el POCO que el puntero UHID aparece, **antes** de escribir la parte de Windows. Si falla, se vuelve a design.md §3 y se elige la opción E.
+- **Riesgo primero:** la tarea T0.7 prueba en el POCO y en la tablet que el puntero UHID aparece, **antes** de escribir el protocolo y la parte de Windows ([ADR 0008](../docs/adr/0008-probar-uhid-antes-de-windows.md)). Si falla, se vuelve a design.md §3 y se elige la opción E.
+- Arquitectura, decisiones y estrategia de pruebas: [docs/arquitectura.md](../docs/arquitectura.md), [docs/adr/](../docs/adr/) y [docs/estrategia-de-pruebas.md](../docs/estrategia-de-pruebas.md).
 
 ---
 
-## Fase 0 — Base del repositorio y CI
+## Fase 0 — Base del repositorio, arquitectura y CI
 
-Objetivo: los dos proyectos compilan y el CI corre desde el primer commit de código.
+Objetivo: los dos proyectos compilan, el CI corre desde el primer commit de código y lo más riesgoso (UHID) está probado en los equipos.
 
+- [x] **T0.0** Arquitectura por capas con puertos y adaptadores, ADR 0001 a 0010, estrategia de pruebas y lista de pruebas a mano (`docs/`). **[Claude]** (PR 2)
 - [x] **T0.1a** Licencia MIT (`LICENSE`), decidida por Mharco el 2026-12-30. (RNF-11)
-- [ ] **T0.1b** Añadir `.gitignore` (Visual Studio + Gradle) y `.editorconfig`. — Verificación: archivos en `main`. **[Claude]**
-- [ ] **T0.2** Crear la solución `windows/Brinquito.sln` con `Brinquito.Core` (net10.0), `Brinquito.App` (net10.0-windows, WinForms, vacía) y `Brinquito.Core.Tests` (xUnit + coverlet) con una prueba trivial. — Verificación: `dotnet test` pasa. **[Claude]** (RNF-9)
-- [ ] **T0.3** Crear `agente/` (Kotlin JVM, JUnit 5, Kover con mínimo 80 %, ktlint) con una prueba trivial, compilando contra `android.jar` solo en tiempo de compilación. — Verificación: `./gradlew test koverVerify` pasa. **[Claude]** (RNF-9)
-- [ ] **T0.4** Tarea Gradle `agenteJar`: compila, pasa el resultado por `d8` y genera `brinquito-agente.jar` con `classes.dex`. — Verificación: el jar contiene `classes.dex`. **[Claude + CI]**
-- [ ] **T0.5** `.github/workflows/ci.yml` con los dos jobs de design.md §9 (agente en Ubuntu, Windows en `windows-latest`), cobertura y artefactos. — Verificación: el workflow pasa en GitHub y `Brinquito.zip` se descarga del run. **[Claude + CI]** (RNF-10)
-- [ ] **T0.6** Proteger `main`: exigir que el CI pase antes de fusionar. — Verificación: un PR con una prueba rota no se puede fusionar. **[Mharco]** (ajuste del repositorio en GitHub)
+- [x] **T0.1b** Añadir `.gitignore` (Visual Studio + Gradle), `.editorconfig` y `.gitattributes`. **[Claude]** (PR 2)
+- [x] **T0.2** Crear la solución `windows/Brinquito.sln` con `Brinquito.Core` (net10.0: modelo y puertos), `Brinquito.Adb` (net10.0), `Brinquito.Windows` (net10.0-windows), `Brinquito.App` (net10.0-windows, WinForms, icono con "Salir") y las pruebas `Brinquito.Core.Tests` y `Brinquito.Adb.Tests` (xUnit v3 + coverlet, [ADR 0010](../docs/adr/0010-xunit-v3-y-microsoft-testing-platform.md)), con reglas de arquitectura como pruebas. — Verificación: `dotnet test` pasa en Linux y Windows. **[Claude]** (RNF-9, PR 2)
+- [x] **T0.3** Crear `agente/` (Kotlin JVM, JUnit 5, Kover con mínimo 80 %, ktlint). **Cambio:** no compila contra `android.jar`; lo poco de Android se usa por reflexión ([ADR 0009](../docs/adr/0009-agente-sin-android-jar.md)). — Verificación: `./gradlew test koverVerify ktlintCheck` pasa. **[Claude]** (RNF-9, PR 2)
+- [x] **T0.4** Tarea Gradle `agenteJar`: pasa las clases y la biblioteca de Kotlin por `d8` (de las build-tools del Android SDK) y genera `brinquito-agente.jar` con `classes.dex`. — Verificación: en el CI, el jar contiene `classes.dex`. **[Claude + CI]** (PR 2)
+- [x] **T0.5** `.github/workflows/ci.yml` con tres jobs: agente (Ubuntu), núcleo y adaptador ADB en Linux, y app en `windows-latest` (compila, pruebas, cobertura ≥ 80 % del núcleo, publica con el agente incluido y sube `Brinquito.zip`). — Verificación: el workflow pasa en el PR 2. **[Claude + CI]** (RNF-10)
+- [ ] **T0.6** Proteger `main`: exigir que el CI pase antes de fusionar (Settings → Branches → regla para `main` → *Require status checks to pass* con los tres jobs de CI). — Verificación: un PR con una prueba rota no se puede fusionar. **[Mharco]** (ajuste del repositorio en GitHub)
+- [ ] **T0.7** **Prueba rápida de UHID en los equipos.** El prototipo `PruebaUhid` (agente) y la guía [docs/prototipo-uhid.md](../docs/prototipo-uhid.md) ya están (**[Claude]**, PR 2). Falta correrlo en el POCO F5 Pro y en la Galaxy Tab S10 FE. — Verificación: en los dos aparece el puntero nativo, dibuja los círculos con suavidad y desaparece al final; resultados en la tabla P0 de [docs/pruebas-hito1.md](../docs/pruebas-hito1.md). **[Mharco]** (RNF-6, [ADR 0008](../docs/adr/0008-probar-uhid-antes-de-windows.md))
+
+> **Punto de control:** si T0.7 falla en algún equipo, se para aquí y se decide con Mharco (ajustes del equipo o plan B, design.md §3 opción E).
 
 ## Fase 1 — Protocolo en los dos lados (TDD)
 
@@ -47,7 +52,7 @@ Código:
 Objetivo: con un comando a mano desde la PC, aparece un puntero en el celular y se mueve.
 
 Pruebas primero:
-- [ ] **T2.1** Pruebas de `HidMouseDescriptor` y `UhidEventEncoder`:
+- [x] **T2.1** Pruebas de `HidMouseDescriptor` y del codificador de eventos (`UhidEvents`; hechas en el PR 2 para el prototipo):
   - `UHID_CREATE2` tiene el tamaño de la estructura del kernel, el nombre "Brinquito Mouse", el bus virtual y el descriptor en su lugar;
   - `UHID_INPUT2` con botones 0b001, dx = 5, dy = −3, rueda 0 da los 4 bytes esperados;
   - `UHID_DESTROY` es correcto.
@@ -55,11 +60,11 @@ Pruebas primero:
 - [ ] **T2.2** Pruebas de la partición de movimiento: `MOVER(300, −10)` da reportes de como máximo ±127 cuya suma es exactamente (300, −10); los botones se mantienen en todos. — **[Claude]** (RF-4.2)
 
 Código:
-- [ ] **T2.3** Implementar `HidMouseDescriptor`, `UhidEventEncoder` y la partición hasta verde. — **[Claude]**
+- [ ] **T2.3** Implementar `HidMouseDescriptor`, `UhidEvents` (hechos en el PR 2) y la partición hasta verde. — **[Claude]**
 - [ ] **T2.4** Implementar `UhidMouse` y `Main` (socket local, una conexión, `HOLA`/`LISTO`, latido, `UHID_DESTROY` al cerrar). Añadir `docs/probar-agente.md` con los comandos `adb` para lanzarlo y un pequeño script que mande movimientos en círculo por el `forward`. — Verificación: compila y pasa sus pruebas; el script corre contra un agente falso. **[Claude]** (RF-1, RNF-7)
-- [ ] **T2.5** **Prueba de factibilidad en los equipos:** seguir `docs/probar-agente.md` en el POCO F5 Pro y en la Galaxy Tab S10 FE. — Verificación: aparece el puntero nativo y dibuja el círculo con suavidad; al cerrar el script, el puntero desaparece. Anotar si HyperOS pidió "Depuración USB (ajustes de seguridad)". **[Mharco]** (RNF-6)
+- [ ] **T2.5** **Prueba del agente completo en los equipos** (la factibilidad de UHID ya se probó en T0.7): seguir `docs/probar-agente.md` en el POCO F5 Pro y en la Galaxy Tab S10 FE. — Verificación: aparece el puntero nativo y dibuja el círculo con suavidad; al cerrar el script, el puntero desaparece. Anotar si HyperOS pidió "Depuración USB (ajustes de seguridad)". **[Mharco]** (RNF-6)
 
-> **Punto de control:** si T2.5 falla en el POCO, se para aquí y se replantea con Mharco (design.md §3, opción E).
+> Si T2.5 falla donde T0.7 pasó, el problema está en el agente o en el canal, no en UHID.
 
 ## Fase 3 — Conexión desde la PC
 
