@@ -2,7 +2,7 @@
 
 > Documento 2 de 3. Responde *cómo* se cumplen los requisitos de [requirements.md](requirements.md).
 > Las tareas para construirlo están en [tasks.md](tasks.md).
-> Estado: borrador v0.2 (2026-12-30): mecanismo del puntero decidido (UHID). Alcance: primer hito.
+> Estado: borrador v0.3 (2026-12-30): decididos el mecanismo del puntero (UHID) y la vuelta a la PC (tecla de regreso). Alcance: primer hito.
 
 ## 1. Decisiones principales
 
@@ -119,7 +119,6 @@ stateDiagram-v2
     Listo --> EnDispositivo: empuje en el borde ≥ 30 px
     EnDispositivo --> Listo: tecla de regreso
     EnDispositivo --> Listo: canal perdido / sesión bloqueada / Ctrl+Alt+Supr
-    EnDispositivo --> Listo: borde contrario (si T2.6 funciona)
     Listo --> Pausado: Pausar
     Pausado --> Listo: Reanudar
     Pausado --> SinDispositivo: canal perdido
@@ -160,12 +159,14 @@ Reglas del `EdgeDetector`:
 
 ### 4.4 Volver a la PC
 
-**Decisión abierta para Mharco.** Con un mouse relativo, la PC manda "muévete +5, +3", pero no sabe dónde terminó el puntero en el dispositivo (Android aplica su propia velocidad y aceleración). Por eso no se puede saber, desde la PC, cuándo el puntero toca el borde del celular.
+**Decisión (Mharco, 2026-12-30): opción 1, tecla de regreso (`Ctrl` derecho), para el primer hito.** La opción 2 se prueba después del hito en sus equipos.
+
+El problema: con un mouse relativo, la PC manda "muévete +5, +3", pero no sabe dónde terminó el puntero en el dispositivo (Android aplica su propia velocidad y aceleración). Por eso no se puede saber, desde la PC, cuándo el puntero toca el borde del celular.
 
 | Opción | Cómo se siente | Costo |
 |--------|----------------|-------|
-| **1. Tecla de regreso** (propuesta para el MVP) | Se presiona `Ctrl` derecho y el mouse vuelve | Simple y fiable. |
-| **2. Borde contrario, con posición leída en el dispositivo** | Como en una segunda pantalla: se empuja el puntero hacia la PC y vuelve | El agente tendría que conocer la posición del puntero de Android. Se investiga en **T2.6** (por ejemplo, con la información de `dumpsys input` o una API interna). Si no hay una forma rápida (≤ 20 ms) en los dos equipos, se queda en la opción 1. |
+| **1. Tecla de regreso** ✅ (elegida para el hito 1) | Se presiona `Ctrl` derecho y el mouse vuelve | Simple y fiable. |
+| **2. Borde contrario, con posición leída en el dispositivo** | Como en una segunda pantalla: se empuja el puntero hacia la PC y vuelve | El agente tendría que conocer la posición del puntero de Android. Se investigará después del hito (por ejemplo, con la información de `dumpsys input` o una API interna). Solo sirve si hay una forma rápida (≤ 20 ms) en los dos equipos. |
 | **3. Borde contrario, con posición estimada en la PC** | Igual que la 2, pero a veces vuelve antes o después de tocar el borde | La PC suma el movimiento y lo limita al tamaño de la pantalla del dispositivo. Falla cuando Android acelera el puntero. No se recomienda. |
 
 ## 5. Agente Android

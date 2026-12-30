@@ -90,7 +90,7 @@ Formato: historia de usuario + criterios de aceptación en **EARS** (*Cuando… 
 
 1. Cuando el usuario presione la **tecla de regreso** (por defecto, `Ctrl` derecho), el sistema debe volver a Modo PC.
 2. Cuando vuelva a Modo PC, el puntero de la PC debe reaparecer en el borde de salto, a la misma altura (o posición) por donde salió.
-3. **Por decidir con Mharco (ver design.md §4):** volver también al empujar el puntero contra el borde contrario del dispositivo. Requiere saber dónde está el puntero en el dispositivo; se investiga en la tarea T2.6 y solo entra al hito si funciona en sus dos equipos.
+3. **Decidido (Mharco, 2026-12-30):** en el primer hito se vuelve solo con la tecla de regreso. Volver empujando el puntero contra el borde contrario del dispositivo queda para después, cuando se pruebe en sus equipos (design.md §4.4).
 
 ### RF-7 Fallos sin atrapar el mouse — MVP
 
@@ -124,7 +124,7 @@ Formato: historia de usuario + criterios de aceptación en **EARS** (*Cuando… 
 | RNF-8 | **Privacidad:** Brinquito no captura la pantalla, no guarda lo que se escribe y no manda datos a internet. | Revisión de código. |
 | RNF-9 | **Pruebas:** la lógica (detección de borde, protocolo, reportes HID) se desarrolla con **TDD**, sin necesitar el celular. Cobertura de líneas ≥ 80 % en `Brinquito.Core` y en la lógica del agente. | Reporte de cobertura en CI. |
 | RNF-10 | **CI:** cada push y pull request compila la app de Windows y el agente, y corre todas las pruebas, en GitHub Actions. | Workflow `ci.yml` en verde. |
-| RNF-11 | **Código abierto:** repositorio público, licencia por confirmar (propuesta: MIT, como Manito). Documentación en español. | README y LICENSE. |
+| RNF-11 | **Código abierto:** repositorio público, licencia **MIT** (decidida el 2026-12-30, como Manito). Documentación en español. | README y LICENSE. |
 
 ## 6. Fuera del primer hito (alcance futuro)
 
@@ -135,6 +135,7 @@ Se mencionan para que el diseño no los cierre, pero **no** se diseñan ni se co
 - **Archivos:** arrastrar un archivo de la PC al dispositivo (hito 4).
 - Conexión por **Wi-Fi** (depuración inalámbrica de Android 11+).
 - **Varios dispositivos** a la vez (por ejemplo, el celular a la derecha y la tablet a la izquierda).
+- **Volver a la PC empujando el borde** del dispositivo (ver design.md §4.4).
 - Gestos de touchpad de la laptop traducidos a gestos de Android.
 
 ## 7. Supuestos y riesgos
@@ -142,6 +143,6 @@ Se mencionan para que el diseño no los cierre, pero **no** se diseñan ni se co
 | Riesgo | Impacto | Qué se hace |
 |--------|---------|-------------|
 | HyperOS (POCO) bloquea algo que en otros Android funciona | El hito no sirve en el celular principal | La tarea T2.5 lo prueba en el POCO antes de construir la parte de Windows. Si hace falta, se activa "Depuración USB (ajustes de seguridad)". |
-| La PC no sabe dónde está el puntero en el dispositivo | No se puede volver empujando el borde | Tecla de regreso en el MVP; investigación en T2.6. |
+| La PC no sabe dónde está el puntero en el dispositivo | No se puede volver empujando el borde | Tecla de regreso en el MVP (decidido); el borde se prueba después del hito. |
 | La aceleración del puntero de Android hace que el movimiento se sienta distinto | Menos natural | Ajuste de velocidad (RF-4.3); se revisa en la prueba en los equipos. |
 | El agente se cierra al desconectar el cable o al reiniciar el celular | Hay que relanzarlo | La PC lo vuelve a copiar e iniciar sola al reconectar (RF-7.5). |

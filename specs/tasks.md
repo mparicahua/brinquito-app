@@ -21,7 +21,8 @@
 
 Objetivo: los dos proyectos compilan y el CI corre desde el primer commit de código.
 
-- [ ] **T0.1** Decidir la licencia (propuesta: MIT) y añadir `LICENSE`, `.gitignore` (Visual Studio + Gradle) y `.editorconfig`. — Verificación: archivos en `main`. **[Mharco]** decide, **[Claude]** los añade. (RNF-11)
+- [x] **T0.1a** Licencia MIT (`LICENSE`), decidida por Mharco el 2026-12-30. (RNF-11)
+- [ ] **T0.1b** Añadir `.gitignore` (Visual Studio + Gradle) y `.editorconfig`. — Verificación: archivos en `main`. **[Claude]**
 - [ ] **T0.2** Crear la solución `windows/Brinquito.sln` con `Brinquito.Core` (net10.0), `Brinquito.App` (net10.0-windows, WinForms, vacía) y `Brinquito.Core.Tests` (xUnit + coverlet) con una prueba trivial. — Verificación: `dotnet test` pasa. **[Claude]** (RNF-9)
 - [ ] **T0.3** Crear `agente/` (Kotlin JVM, JUnit 5, Kover con mínimo 80 %, ktlint) con una prueba trivial, compilando contra `android.jar` solo en tiempo de compilación. — Verificación: `./gradlew test koverVerify` pasa. **[Claude]** (RNF-9)
 - [ ] **T0.4** Tarea Gradle `agenteJar`: compila, pasa el resultado por `d8` y genera `brinquito-agente.jar` con `classes.dex`. — Verificación: el jar contiene `classes.dex`. **[Claude + CI]**
@@ -57,7 +58,6 @@ Código:
 - [ ] **T2.3** Implementar `HidMouseDescriptor`, `UhidEventEncoder` y la partición hasta verde. — **[Claude]**
 - [ ] **T2.4** Implementar `UhidMouse` y `Main` (socket local, una conexión, `HOLA`/`LISTO`, latido, `UHID_DESTROY` al cerrar). Añadir `docs/probar-agente.md` con los comandos `adb` para lanzarlo y un pequeño script que mande movimientos en círculo por el `forward`. — Verificación: compila y pasa sus pruebas; el script corre contra un agente falso. **[Claude]** (RF-1, RNF-7)
 - [ ] **T2.5** **Prueba de factibilidad en los equipos:** seguir `docs/probar-agente.md` en el POCO F5 Pro y en la Galaxy Tab S10 FE. — Verificación: aparece el puntero nativo y dibuja el círculo con suavidad; al cerrar el script, el puntero desaparece. Anotar si HyperOS pidió "Depuración USB (ajustes de seguridad)". **[Mharco]** (RNF-6)
-- [ ] **T2.6** **Investigación:** ¿puede el agente leer la posición del puntero de Android en ≤ 20 ms (por ejemplo, desde `dumpsys input` o una API interna)? Probar en los dos equipos y anotar el resultado en design.md §4.4. — Verificación: decisión escrita: opción 1 sola, u opciones 1 + 2. **[Claude]** prepara, **[Mharco]** prueba. (RF-6.3)
 
 > **Punto de control:** si T2.5 falla en el POCO, se para aquí y se replantea con Mharco (design.md §3, opción E).
 
@@ -103,7 +103,6 @@ Objetivo: el usuario nunca se queda sin mouse, y la fluidez se mide con números
 - [ ] **T5.1** Prueba y código de `ReturnHotkey` y de la vuelta al punto de salida. — Verificación: pruebas en verde; en la laptop, `Ctrl` derecho trae el mouse de vuelta a la misma altura. **[Claude + Mharco]** (RF-6)
 - [ ] **T5.2** Seguridad: volver a Modo PC al bloquear la sesión, con `Ctrl+Alt+Supr`, al desconectar el cable y al matar Brinquito desde el Administrador de tareas. — Verificación: las cuatro pruebas de `docs/pruebas-hito1.md` pasan en la laptop. **[Mharco]** (RF-7)
 - [ ] **T5.3** Medición de latencia: Brinquito guarda los ecos del latido y los intervalos entre envíos, y la ventana de ajustes muestra mediana, percentil 95 y el mayor hueco. — Verificación: números con el POCO y con la tablet anotados en `docs/pruebas-hito1.md`; cumplen RNF-1 y RNF-2 o se abre una tarea para mejorarlo. **[Claude]** implementa, **[Mharco]** mide. (RNF-1, RNF-2)
-- [ ] **T5.4** Si T2.6 salió bien: volver empujando el borde contrario del dispositivo, con pruebas primero. — **[Claude + Mharco]** (RF-6.3)
 
 ## Fase 6 — Bandeja, ajustes y documentación
 
@@ -115,4 +114,4 @@ Objetivo: el usuario nunca se queda sin mouse, y la fluidez se mide con números
 
 ## Después del hito 1 (sin tareas todavía)
 
-Teclado (hito 2), portapapeles (hito 3), archivos (hito 4), Wi-Fi y varios dispositivos. Cada uno empieza con su propia sección en requirements.md.
+Teclado (hito 2), portapapeles (hito 3), archivos (hito 4), Wi-Fi y varios dispositivos. También: investigar si el agente puede leer la posición del puntero de Android en ≤ 20 ms y, si se puede, volver a la PC empujando el borde del dispositivo (design.md §4.4). Cada uno empieza con su propia sección en requirements.md.
