@@ -4,6 +4,7 @@ import dev.brinquito.agente.servidor.MouseUhid
 import dev.brinquito.agente.servidor.Servidor
 import dev.brinquito.agente.servidor.Sesion
 import dev.brinquito.agente.servidor.SocketLocal
+import dev.brinquito.agente.servidor.TecladoUhid
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
@@ -27,7 +28,13 @@ object Main {
         }
 
         val mouse = MouseUhid()
-        Runtime.getRuntime().addShutdownHook(thread(start = false) { mouse.destruir() })
+        val teclado = TecladoUhid()
+        Runtime.getRuntime().addShutdownHook(
+            thread(start = false) {
+                teclado.destruir()
+                mouse.destruir()
+            },
+        )
 
         val servidor =
             try {
@@ -41,7 +48,7 @@ object Main {
 
         val conexion = servidor.aceptar()
         servidor.close()
-        val sesion = Sesion(mouse, { System.nanoTime() / 1000 }, android = versionDeAndroid())
+        val sesion = Sesion(mouse, { System.nanoTime() / 1000 }, android = versionDeAndroid(), teclado = teclado)
         conexion.use { Servidor.atender(it.entrada, it.salida, sesion) }
         println("brinquito: conexión cerrada")
         exitProcess(0)

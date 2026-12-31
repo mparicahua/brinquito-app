@@ -125,10 +125,17 @@ class ProtocoloTest {
                     "RUEDA" -> Mensaje.Rueda(c.getInt("pasos"))
                     "LATIDO" -> Mensaje.Latido(c.getLong("marca"))
                     "ECO" -> Mensaje.Eco(c.getLong("marca"), c.getLong("escrito"))
+                    "TECLAS" -> teclas(c)
+                    "TECLADO" -> Mensaje.Teclado(c.getBoolean("crear"))
                     "CHAU" -> Mensaje.Chau
                     else -> error("Tipo desconocido en vectores.json: $tipo")
                 }
             return mensaje to hex(v.getString("bytes"))
+        }
+
+        private fun teclas(c: JSONObject): Mensaje.Teclas {
+            val teclas = c.getJSONArray("teclas")
+            return Mensaje.Teclas(c.getInt("modificadores"), (0 until teclas.length()).map { teclas.getInt(it) })
         }
 
         private fun hex(texto: String): ByteArray =

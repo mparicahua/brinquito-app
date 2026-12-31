@@ -8,6 +8,8 @@ object Tipo {
     const val MOVER = 0x10
     const val BOTONES = 0x11
     const val RUEDA = 0x12
+    const val TECLAS = 0x13
+    const val TECLADO = 0x14
     const val LATIDO = 0x20
     const val ECO = 0x21
     const val CHAU = 0x7F
@@ -21,6 +23,8 @@ object Tipo {
             MOVER -> 5
             BOTONES -> 2
             RUEDA -> 2
+            TECLAS -> 8
+            TECLADO -> 2
             LATIDO -> 9
             ECO -> 17
             CHAU -> 1
@@ -69,6 +73,20 @@ sealed interface Mensaje {
     /** PC → agente: pasos de rueda, positivo hacia arriba. */
     data class Rueda(
         val pasos: Int,
+    ) : Mensaje
+
+    /**
+     * PC → agente (hito 2): estado completo del teclado: [modificadores] en bits y hasta 6 [teclas] presionadas,
+     * con sus códigos HID de la página 0x07 (design.md §11).
+     */
+    data class Teclas(
+        val modificadores: Int,
+        val teclas: List<Int>,
+    ) : Mensaje
+
+    /** PC → agente (hito 2): crear (`true`) o quitar (`false`) "Brinquito Teclado" (RF-13). */
+    data class Teclado(
+        val crear: Boolean,
     ) : Mensaje
 
     /** Latido con la marca de tiempo de la PC en µs. */

@@ -19,7 +19,10 @@ object UhidEvents {
     const val CREATE2 = 11
     const val INPUT2 = 12
 
-    /** Bus virtual (BUS_VIRTUAL de linux/input.h). */
+    /** Bus USB (BUS_USB de linux/input.h): lo usa el teclado (design.md §11.2). */
+    const val BUS_USB = 0x03
+
+    /** Bus virtual (BUS_VIRTUAL de linux/input.h): lo usa el mouse. */
     const val BUS_VIRTUAL = 0x06
 
     /** Máximo de bytes de un descriptor o de un reporte (HID_MAX_DESCRIPTOR_SIZE y UHID_DATA_MAX). */
@@ -44,6 +47,7 @@ object UhidEvents {
         descriptor: ByteArray,
         vendor: Int = 0,
         product: Int = 0,
+        bus: Int = BUS_VIRTUAL,
     ): ByteArray {
         require(descriptor.size <= DATOS_MAX) { "El descriptor mide ${descriptor.size} bytes; el máximo es $DATOS_MAX." }
         val nombreBytes = nombre.toByteArray(Charsets.UTF_8)
@@ -55,7 +59,7 @@ object UhidEvents {
             put(nombreBytes) // el resto de name[] queda en 0, que termina la cadena
             position(4 + TAMANO_NOMBRE + TAMANO_PHYS + TAMANO_UNIQ)
             putShort(descriptor.size.toShort())
-            putShort(BUS_VIRTUAL.toShort())
+            putShort(bus.toShort())
             putInt(vendor)
             putInt(product)
             putInt(0) // version

@@ -14,6 +14,8 @@ object EscritorProtocolo {
                 is Mensaje.Mover -> Tipo.MOVER
                 is Mensaje.Botones -> Tipo.BOTONES
                 is Mensaje.Rueda -> Tipo.RUEDA
+                is Mensaje.Teclas -> Tipo.TECLAS
+                is Mensaje.Teclado -> Tipo.TECLADO
                 is Mensaje.Latido -> Tipo.LATIDO
                 is Mensaje.Eco -> Tipo.ECO
                 Mensaje.Chau -> Tipo.CHAU
@@ -28,11 +30,22 @@ object EscritorProtocolo {
             is Mensaje.Mover -> b.putShort(mensaje.dx.toShort()).putShort(mensaje.dy.toShort())
             is Mensaje.Botones -> b.put(mensaje.mascara.toByte())
             is Mensaje.Rueda -> b.put(mensaje.pasos.toByte())
+            is Mensaje.Teclas -> escribirTeclas(b, mensaje)
+            is Mensaje.Teclado -> b.put(if (mensaje.crear) 1 else 0)
             is Mensaje.Latido -> b.putLong(mensaje.marca)
             is Mensaje.Eco -> b.putLong(mensaje.marca).putLong(mensaje.escrito)
             Mensaje.Chau -> Unit
         }
         return bytes
+    }
+
+    private fun escribirTeclas(
+        b: ByteBuffer,
+        mensaje: Mensaje.Teclas,
+    ) {
+        require(mensaje.teclas.size <= 6) { "TECLAS lleva como máximo 6 teclas." }
+        b.put(mensaje.modificadores.toByte())
+        mensaje.teclas.forEach { b.put(it.toByte()) }
     }
 }
 
@@ -79,6 +92,8 @@ class LectorProtocolo {
                 Tipo.MOVER -> Mensaje.Mover(b.short.toInt(), b.short.toInt())
                 Tipo.BOTONES -> Mensaje.Botones(b.get().toInt() and 0xFF)
                 Tipo.RUEDA -> Mensaje.Rueda(b.get().toInt())
+                Tipo.TECLAS -> leerTeclas(b)
+                Tipo.TECLADO -> Mensaje.Teclado(b.get().toInt() != 0)
                 Tipo.LATIDO -> Mensaje.Latido(b.long)
                 Tipo.ECO -> Mensaje.Eco(b.long, b.long)
                 else -> Mensaje.Chau
@@ -89,5 +104,12 @@ class LectorProtocolo {
             fin = 0
         }
         return mensaje
+    }
+
+    private fun leerTeclas(b: ByteBuffer): Mensaje.Teclas {
+        val modificadores = b.get().toInt() and 0xFF
+        // Los códigos en 0 son espacios vacíos: no son teclas.
+        val teclas = List(6) { b.get().toInt() and 0xFF }.filter { it != 0 }
+        return Mensaje.Teclas(modificadores, teclas)
     }
 }
