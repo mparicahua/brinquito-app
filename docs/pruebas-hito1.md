@@ -53,7 +53,7 @@ Lo que confirmó está en las tablas con ✅; lo que no se probó todavía queda
 | P2.4 | En el equipo, el puntero se mueve suave y en la misma dirección (RF-4.1) | ✅ "más o menos fluido": ver P4 | |
 | P2.5 | Con el mouse en el equipo, la PC no recibe clics ni rueda (RF-3.5) | | |
 | P2.6 | Clic izquierdo abre una app; mantener y arrastrar mueve un icono (RF-5.1) | ✅ | |
-| P2.7 | Clic derecho funciona como "Atrás" (RF-5.2) | ✅ (así lo hace Android; a Mharco le sirve) | |
+| P2.7 | Clic derecho funciona como "Atrás" (RF-5.2) | ⚠️ Mharco lo sintió como otro clic, sin función propia; queda por revisar | |
 | P2.8 | La rueda baja por una página en la misma dirección que en la PC (RF-5.3) | ✅ | |
 | P2.9 | Con dos monitores, el borde entre ellos no hace saltar (RF-2.2) | ➖ si no hay | |
 
