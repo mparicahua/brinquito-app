@@ -1,7 +1,7 @@
 # Brinquito App — Hito 4: archivos (propuesta)
 
-> Estado: **propuesta v0.1 (2026-12-31)**, para revisar mientras se programa el hito 3 (portapapeles).
-> Este archivo junta requisitos, diseño y tareas del hito 4 en un solo lugar para no chocar con los cambios del hito 3 en [requirements.md](requirements.md), [design.md](design.md) y [tasks.md](tasks.md). Cuando el hito 3 esté en `main` y Mharco haya respondido las preguntas de §1.9, cada parte pasa a su documento (requisitos a requirements.md, diseño a design.md, tareas a tasks.md) y las decisiones a ADR con el número que toque.
+> Estado: **v0.2 (2026-12-31)**. Mharco eligió las cinco opciones recomendadas de §1.9. Falta la prueba rápida a mano (fase A0, [docs/probar-hito4.md](../docs/probar-hito4.md)) antes de programar.
+> Este archivo junta requisitos, diseño y tareas del hito 4 en un solo lugar para no chocar con los cambios del hito 3 en [requirements.md](requirements.md), [design.md](design.md) y [tasks.md](tasks.md). Cuando el hito 3 esté en `main` cada parte pasa a su documento (requisitos a requirements.md, diseño a design.md, tareas a tasks.md) y las decisiones a ADR con el número que toque.
 > Mientras tanto, los identificadores llevan la letra **A** (de *archivos*) para no pisar números del hito 3: requisitos `RF-A1…`, fases `A0…A4`, tareas `TA0.1…`.
 
 **Objetivo del hito:** agarrar uno o varios archivos en la PC, arrastrarlos hasta el borde donde está el celular, soltarlos y que lleguen al celular en pocos segundos, visibles en *Archivos* y en la *Galería*, sin instalar nada en el celular y sin dejar de usar el mouse y el teclado mientras se copian.
@@ -30,18 +30,18 @@
 6. Si no hay dispositivo conectado o Brinquito está en pausa, la tarjeta debe decir por qué ("Conecta el celular" o "Brinquito está en pausa") y no aceptarlo.
 7. Mientras se arrastra, el puntero no debe brincar al dispositivo (RF-3.3 sigue igual).
 
-### 1.3 RF-A2 Elegir archivos desde el menú del icono — MVP si Mharco lo acepta (pregunta 4)
+### 1.3 RF-A2 Elegir archivos desde el menú del icono — MVP (decidido, pregunta 4)
 
 1. El menú del icono debe tener **Mandar archivos…**, que abre el selector de archivos de Windows (con selección múltiple) y los manda igual que RF-A1.
 2. Sirve cuando el arrastre no es cómodo (por ejemplo, con el touchpad de la laptop) o la ventana de origen está maximizada en otro monitor.
 
 ### 1.4 RF-A3 Dónde quedan los archivos — MVP
 
-1. Los archivos deben quedar en **`Descargas/Brinquito`** del almacenamiento interno (`/sdcard/Download/Brinquito/`), salvo que Mharco elija otra cosa (pregunta 1). Si la carpeta no existe, el sistema la crea.
+1. Los archivos deben quedar en **`Descargas/Brinquito`** del almacenamiento interno (`/sdcard/Download/Brinquito/`) (decidido, pregunta 1). Si la carpeta no existe, el sistema la crea.
 2. Cada archivo debe aparecer en la app *Archivos* y, si es foto o video, en la *Galería*, a más tardar **5 s** después de terminar de copiarse.
 3. El archivo copiado debe conservar su **fecha de modificación** de la PC, para que la Galería lo ordene bien.
-4. Si ya existe un archivo con el mismo nombre, el nuevo debe guardarse como `nombre (1).ext`, `nombre (2).ext`, etc. (pregunta 2).
-5. Una carpeta soltada debe llegar como carpeta, con sus subcarpetas y archivos (pregunta 3). Las carpetas vacías también se crean.
+4. Si ya existe un archivo con el mismo nombre, el nuevo debe guardarse como `nombre (1).ext`, `nombre (2).ext`, etc. (decidido, pregunta 2).
+5. Una carpeta soltada debe llegar como carpeta, con sus subcarpetas y archivos (decidido, pregunta 3). Las carpetas vacías también se crean.
 6. Un archivo a medio copiar nunca debe verse con su nombre final: se copia con un nombre temporal oculto y se renombra al terminar.
 
 ### 1.5 RF-A4 Progreso, cancelar y aviso al terminar — MVP
@@ -68,11 +68,11 @@
 2. Si un archivo de la PC no se puede leer (en uso por otro programa, sin permiso), el sistema debe saltarlo, seguir con los demás y avisarlo al final.
 3. Brinquito no debe reintentar solo una copia fallida: el usuario la vuelve a soltar.
 
-### 1.9 Preguntas para Mharco
+### 1.9 Decisiones de Mharco
 
-Cada una trae la opción recomendada primero. El resto del documento está escrito con las recomendadas; si elige otra, se cambia aquí antes de programar.
+**Decidido (Mharco, 2026-12-31): las cinco opciones recomendadas** ("Sí, las cinco"). Se dejan las otras opciones como registro.
 
-| # | Pregunta | Recomendada | Otras opciones |
+| # | Pregunta | Elegida ✅ | Otras opciones |
 |---|----------|-------------|----------------|
 | 1 | ¿A qué carpeta del celular van los archivos? | **`Descargas/Brinquito`**: todo junto y fácil de encontrar; las fotos y videos igual salen en la Galería. | `Descargas` directamente (se mezcla con lo que baja el navegador). Fotos y videos a `Imágenes/Brinquito` y `Películas/Brinquito`, el resto a `Descargas/Brinquito` (más ordenado, pero el usuario tiene que saber dónde buscar cada cosa). |
 | 2 | Si ya hay un archivo con el mismo nombre, ¿qué hace? | **Guardar el nuevo como `nombre (1).ext`**: nunca se pierde nada, igual que Windows al descargar. | Reemplazar el viejo (se pierde sin aviso). Preguntar cada vez (interrumpe, y la pregunta sale en la PC mientras uno mira el celular). |
@@ -92,7 +92,7 @@ Cada una trae la opción recomendada primero. El resto del documento está escri
 
 ### 1.11 Fuera del hito 4
 
-- **Celular → PC** (si Mharco elige la recomendada en la pregunta 5).
+- **Celular → PC** (decidido, pregunta 5): queda para un hito posterior.
 - **Soltar dentro de una app del celular** (por ejemplo, directo en un chat de WhatsApp): Android no recibe un arrastre que venga de un mouse virtual; haría falta una app instalada.
 - **Copiar un archivo con `Ctrl+C` en la PC y pegarlo en el celular:** se cruza con el portapapeles del hito 3. Se puede hacer después reutilizando la copia de este hito.
 - Archivos que no están en el disco (dentro de un `.zip`, adjuntos de correo).
@@ -127,7 +127,7 @@ Cada una trae la opción recomendada primero. El resto del documento está escri
 | `AdbArchivos` | Adb | Implementa el puerto con `SyncService.PushAsync` (avance por `Action<SyncProgressChangedEventArgs>`, fecha de modificación del archivo local como `timestamp`) y comandos de shell. | RF-A3, RF-A4 |
 | `VentanaZonaDeSoltar` | Windows | Ventana sin borde, siempre encima, que no roba el foco (`WS_EX_NOACTIVATE`), con `AllowDrop`. En `DragEnter` mira si trae `DataFormats.FileDrop`; en `DragDrop` entrega las rutas. | RF-A1 |
 | `VigiaDeArrastre` | Windows | Usa el gancho `WH_MOUSE_LL` que ya existe: con el botón izquierdo abajo, pasa el empuje contra el borde al `EdgeDetector` (en un modo "arrastre" que no hace saltar) y avisa a `ZonaDeSoltar`. | RF-A1.1, RF-A1.7 |
-| `VentanaDeCopia` | App | Avance, Cancelar y avisos de Windows al terminar. **Mandar archivos…** en el menú (pregunta 4). | RF-A2, RF-A4 |
+| `VentanaDeCopia` | App | Avance, Cancelar y avisos de Windows al terminar. **Mandar archivos…** en el menú (RF-A2). | RF-A2, RF-A4 |
 
 ### 2.3 Flujo de un arrastre
 
@@ -212,10 +212,10 @@ stateDiagram-v2
 
 ### Fase A0 — Riesgo primero, con comandos a mano
 
-- [ ] **TA0.1** Guía `docs/probar-hito4.md` §1 con los comandos para la prueba rápida. — **[Claude]**
+- [x] **TA0.1** Guía [docs/probar-hito4.md](../docs/probar-hito4.md) §1 con los comandos para la prueba rápida. — **[Claude]**
 - [ ] **TA0.2** Copiar una foto y un video al POCO con `adb push` a `/sdcard/Download/Brinquito/` (con nombre oculto y luego `adb shell mv` al nombre final) y mirar si aparecen en *Archivos* y en la *Galería* de HyperOS, y cuánto tardan. — **[Mharco]** (RF-A3.2, R-A1)
 - [ ] **TA0.3** Con Brinquito conectado y el mouse en el celular, copiar un archivo de 1 GB con `adb push` y mover el mouse; anotar **Ver medición** y si se siente trabado. Anotar también la velocidad que da `adb push`. — **[Mharco]** (RNF-A1, RNF-A2, R-A2)
-- [ ] **TA0.4** Prototipo de la zona de soltar (programa chico aparte, **[Claude]**): arrastrar un archivo del Explorador al borde derecho y ver si la tarjeta lo acepta sin mover el mouse hacia adentro. — **[Mharco]** prueba en la laptop. (RF-A1, R-A3)
+- [ ] **TA0.4** Prototipo de la zona de soltar (hecho, **[Claude]**: [`docs/prototipos/zona-de-soltar.ps1`](../docs/prototipos/zona-de-soltar.ps1), se corre con PowerShell sin compilar nada): arrastrar un archivo del Explorador al borde derecho y ver si la tarjeta lo acepta sin mover el mouse hacia adentro. — **[Mharco]** prueba en la laptop. (RF-A1, R-A3)
 - [ ] **TA0.5** (opcional) Ver si `adb shell cmd notification post` muestra un aviso en el POCO, para un "llegó" en el celular más adelante. — **[Mharco]**
 
 > **Punto de control:** si TA0.2 o TA0.4 fallan, se para y se decide con Mharco antes de seguir.
