@@ -1,8 +1,8 @@
 # 0011. El teclado en Android es un teclado virtual UHID que recibe posiciones de tecla
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada (Mharco, 2026-12-31)
 - **Fecha:** 2026-12-31
-- **Decide:** Mharco (al aprobar las specs del hito 2)
+- **Decide:** Mharco
 
 ## Contexto
 

@@ -149,7 +149,7 @@ Se mencionan para que el diseño no los cierre, pero **no** se diseñan ni se co
 
 ## 8. Hito 2: teclado
 
-> Propuesta del 2026-12-31. Las dos decisiones marcadas **⚑ Pendiente de Mharco** cambian lo que se ve en el celular; el resto sigue el mismo camino del mouse.
+> v0.3 del 2026-12-31. Mharco aceptó las dos decisiones que cambian lo que se ve en el celular (RF-11.2 y RF-13, opción A); el resto sigue el mismo camino del mouse.
 
 **Objetivo del hito:** mientras el mouse está en el celular, lo que se escribe en el teclado de la PC llega al celular como si fuera un teclado físico conectado, con la misma distribución de teclas, y nada de eso llega a las ventanas de la PC.
 
@@ -186,7 +186,7 @@ Casos de uso nuevos:
 *Como usuario, quiero saber qué teclas van al celular y cuáles se quedan en la PC.*
 
 1. Letras, números, signos, `Enter`, `Retroceso`, `Supr`, `Tab`, `Esc`, flechas, `Inicio`, `Fin`, `RePág`, `AvPág`, `Insert`, `F1`–`F12`, teclado numérico y `Bloq Mayús` van al dispositivo. Android decide qué hace cada una (por ejemplo, `Esc` suele ser "Atrás").
-2. **⚑ Pendiente de Mharco (atajos de Windows).** Propuesta: en Modo dispositivo, la tecla `Win`, `Alt+Tab`, `Alt+F4`, `Ctrl+Esc` y `Alt+Esc` **van al celular** (Android decide qué hacen; por ejemplo, `Alt+Tab` suele mostrar las apps recientes) y la PC no reacciona. Alternativa: que se queden en la PC.
+2. **Decidido (Mharco, 2026-12-31): atajos de Windows al celular.** En Modo dispositivo, la tecla `Win`, `Alt+Tab`, `Alt+F4`, `Ctrl+Esc` y `Alt+Esc` **van al celular** (Android decide qué hacen; por ejemplo, `Alt+Tab` suele mostrar las apps recientes) y la PC no reacciona.
 3. `Ctrl+Alt+Supr` y `Win+L` siempre son de Windows (ningún programa puede quitárselos): el mouse y el teclado vuelven a Modo PC (RF-7.4). Por eso, en Modo dispositivo, presionar `Ctrl` y `Alt` reales a la vez devuelve el mouse a la PC, como en el hito 1, y esa combinación no llega al celular. `AltGr` no cuenta como `Ctrl+Alt` (RF-10.5).
 4. Las teclas multimedia del teclado de la laptop (volumen, brillo, reproducir, micrófono) **se quedan en la PC** en este hito. Mandarlas al celular queda para después.
 5. `Impr Pant` se queda en la PC en este hito.
@@ -203,11 +203,11 @@ Casos de uso nuevos:
 
 ### RF-13 Cuándo existe el teclado en el dispositivo — MVP del hito 2
 
-**⚑ Pendiente de Mharco.** Cuando Android ve un teclado físico, esconde el teclado de la pantalla. Hay dos formas:
+**Decidido (Mharco, 2026-12-31): opción A.** Cuando Android ve un teclado físico, esconde el teclado de la pantalla. Hay dos formas:
 
 | Opción | Qué ve Mharco | Costo |
 |--------|---------------|-------|
-| **A. Solo en Modo dispositivo** (propuesta) | El teclado aparece al saltar al celular y se quita al volver a la PC. Cuando el mouse está en la PC y se toca el celular con el dedo, el teclado de la pantalla sale normal. | El agente crea y quita el teclado en cada salto (unos milisegundos). Puede salir un aviso corto de Android al conectarlo; se revisa en la prueba. |
+| **A. Solo en Modo dispositivo** ✅ (elegida) | El teclado aparece al saltar al celular y se quita al volver a la PC. Cuando el mouse está en la PC y se toca el celular con el dedo, el teclado de la pantalla sale normal. | El agente crea y quita el teclado en cada salto (unos milisegundos). Puede salir un aviso corto de Android al conectarlo; se revisa en la prueba. |
 | B. Todo el tiempo conectado | El teclado está conectado mientras Brinquito esté conectado. | Más simple, pero al tocar el celular con el dedo el teclado de la pantalla no sale, salvo que se active *Usar teclado en pantalla* en los ajustes de Android. |
 
 ### Requisitos no funcionales que cambian

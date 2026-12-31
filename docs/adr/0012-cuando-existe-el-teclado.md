@@ -1,6 +1,6 @@
 # 0012. Cuándo existe "Brinquito Teclado" en el dispositivo
 
-- **Estado:** Propuesta (pendiente de Mharco)
+- **Estado:** Aceptada (Mharco, 2026-12-31)
 - **Fecha:** 2026-12-31
 - **Decide:** Mharco
 
@@ -10,7 +10,7 @@ Cuando Android tiene un teclado físico conectado, esconde el teclado de la pant
 
 ## Decisión
 
-Propuesta: **opción A**, el teclado existe solo en Modo dispositivo. La PC manda `TECLADO(1)` al saltar y `TECLADO(0)` al volver; el mouse sigue creado todo el tiempo, como en el hito 1. La opción B (teclado conectado todo el tiempo) queda como alternativa.
+**Opción A**: el teclado existe solo en Modo dispositivo. La PC manda `TECLADO(1)` al saltar y `TECLADO(0)` al volver; el mouse sigue creado todo el tiempo, como en el hito 1. La opción B (teclado conectado todo el tiempo) queda como alternativa.
 
 ## Por qué
 

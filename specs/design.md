@@ -233,7 +233,7 @@ Todos los números en *little-endian*. Cada mensaje empieza con un byte de tipo 
 | `0x11` | `BOTONES` | PC → agente | máscara: bit 0 izquierdo, 1 derecho, 2 central (u8) | 2 |
 | `0x12` | `RUEDA` | PC → agente | pasos verticales (i8) | 2 |
 | `0x13` | `TECLAS` | PC → agente | **hito 2:** modificadores (u8) + 6 códigos de tecla HID (u8 cada uno, 0 = vacío) | 8 |
-| `0x14` | `TECLADO` | PC → agente | **hito 2:** 1 = crear el teclado, 0 = quitarlo (u8). Solo con la opción A de RF-13 | 2 |
+| `0x14` | `TECLADO` | PC → agente | **hito 2:** 1 = crear el teclado, 0 = quitarlo (u8), RF-13 | 2 |
 | `0x20` | `LATIDO` | ambos | marca de tiempo de la PC en µs (u64) | 9 |
 | `0x21` | `ECO` | agente → PC | la marca recibida (u64) + cuándo se escribió en UHID, en µs del agente (u64) | 17 |
 | `0x7F` | `CHAU` | PC → agente | — | 1 |
@@ -314,7 +314,7 @@ Solo compila y prueba: no publica versiones. Las versiones (Releases de GitHub) 
 
 ## 11. Hito 2: teclado
 
-Responde a requirements.md §8. Sigue el mismo camino que el mouse: la PC lee la tecla, el núcleo decide si va al dispositivo y el agente la escribe en un **teclado virtual UHID** ([ADR 0011](../docs/adr/0011-teclado-virtual-uhid-por-posicion.md)).
+Responde a requirements.md §8 (v0.3: decisiones de Mharco del 2026-12-31 incluidas). Sigue el mismo camino que el mouse: la PC lee la tecla, el núcleo decide si va al dispositivo y el agente la escribe en un **teclado virtual UHID** ([ADR 0011](../docs/adr/0011-teclado-virtual-uhid-por-posicion.md)).
 
 ### 11.1 Decisiones
 
@@ -333,8 +333,8 @@ Responde a requirements.md §8. Sigue el mismo camino que el mouse: la PC lee la
 |------------|------|-----------------|------------|
 | `ScanCodeToHid` | Core | Tabla pura: (código de exploración, extendida) de Windows → código HID. Incluye las teclas de los teclados ISO en español (la tecla `<` `>` es 0x64), el teclado numérico, `Pausa` y las flechas extendidas. Una tecla sin código conocido se ignora. | RF-10.1, RF-11.1 |
 | `KeyboardState` | Core | Lleva qué teclas están abajo **en el dispositivo**: aplica "bajó/subió", ignora las repeticiones de Windows, arma el mensaje `TECLAS` (modificadores en bits, hasta 6 teclas en orden de llegada; si hay 7 o más, la séptima no entra, como en un teclado real) y sabe qué "soltar" le toca a Windows (RF-12.3, RF-12.4). | RF-9.3, RF-9.4, RF-12 |
-| `KeyRouter` | Core | Decide para cada tecla: va al dispositivo, se queda en Windows (multimedia, `Impr Pant`, y los atajos de Windows si Mharco elige que se queden) o es la tecla de regreso. Filtra el `Ctrl` izquierdo falso de `AltGr`. | RF-9.2, RF-10.5, RF-11, RF-12.1 |
-| `ModeStateMachine` (cambia) | Core | Al entrar en Modo dispositivo: `bloquear teclado` (y `TECLADO(1)` con la opción A). Al salir: primero `TECLAS` vacío, después `liberar` (mouse y teclado) y `TECLADO(0)`. | RF-12.2, RF-13 |
+| `KeyRouter` | Core | Decide para cada tecla: va al dispositivo, se queda en Windows (multimedia e `Impr Pant`; los atajos de Windows van al dispositivo, RF-11.2) o es la tecla de regreso. Filtra el `Ctrl` izquierdo falso de `AltGr`. | RF-9.2, RF-10.5, RF-11, RF-12.1 |
+| `ModeStateMachine` (cambia) | Core | Al entrar en Modo dispositivo: `bloquear teclado` y `TECLADO(1)`. Al salir: primero `TECLAS` vacío, después `liberar` (mouse y teclado) y `TECLADO(0)`. | RF-12.2, RF-13 |
 | `LowLevelHooks` (cambia) | Windows | El callback de teclado pasa código de exploración, banderas y tecla virtual, y devuelve 1 (descartar) cuando el núcleo dejó la bandera de bloqueo de esa tecla en verdadero. Sigue sin esperar nada. | RF-9.2 |
 | `KeyboardLayoutName` | Windows | Lee la distribución activa de Windows (`GetKeyboardLayoutName`) para mostrarla en el menú. | RF-10.3 |
 | `HidKeyboardDescriptor` | Agente | Descriptor HID de teclado de arranque: 8 modificadores, 1 byte reservado, 6 teclas (0x00–0xE7) y reporte de salida de 5 luces (Bloq Num, Bloq Mayús…). | RF-9 |
@@ -367,7 +367,7 @@ sequenceDiagram
 
 ### 11.4 Cuándo existe el teclado (RF-13)
 
-Con la opción A (propuesta), el agente crea "Brinquito Teclado" al recibir `TECLADO(1)` y lo quita con `TECLADO(0)`; el mouse sigue creado todo el tiempo, como en el hito 1. Con la opción B, el agente crea el teclado junto con el mouse al recibir `HOLA` y el mensaje `TECLADO` no se usa. La decisión queda en [ADR 0012](../docs/adr/0012-cuando-existe-el-teclado.md).
+Con la opción A (elegida por Mharco el 2026-12-31), el agente crea "Brinquito Teclado" al recibir `TECLADO(1)` y lo quita con `TECLADO(0)`; el mouse sigue creado todo el tiempo, como en el hito 1. La decisión queda en [ADR 0012](../docs/adr/0012-cuando-existe-el-teclado.md).
 
 ### 11.5 Atajos de Windows (RF-11.2)
 
