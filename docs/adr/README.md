@@ -16,3 +16,5 @@ cuesta. Un ADR **no se borra**: si una decisión cambia, se escribe uno nuevo qu
 | [0008](0008-probar-uhid-antes-de-windows.md) | Probar UHID en los equipos antes de construir la parte de Windows | Aceptada | 2026-12-30 |
 | [0009](0009-agente-sin-android-jar.md) | El agente no compila contra `android.jar`; d8 sale del Android SDK | Aceptada | 2026-12-30 |
 | [0010](0010-xunit-v3-y-microsoft-testing-platform.md) | Pruebas de C# con xUnit v3 sobre Microsoft.Testing.Platform y coverlet | Aceptada | 2026-12-30 |
+| [0011](0011-teclado-virtual-uhid-por-posicion.md) | El teclado en Android es un teclado virtual UHID que recibe posiciones de tecla | Propuesta | 2026-12-31 |
+| [0012](0012-cuando-existe-el-teclado.md) | Cuándo existe "Brinquito Teclado" en el dispositivo | Propuesta (pendiente de Mharco) | 2026-12-31 |
