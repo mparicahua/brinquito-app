@@ -45,6 +45,7 @@ public class ScanCodeToHidTests
     [InlineData(0x5B, 0xE3)] // Win izquierdo
     [InlineData(0x1C, 0x58)] // Enter del numérico
     [InlineData(0x45, 0x53)] // Bloq Num
+    [InlineData(0x36, 0xE5)] // Shift derecho, como lo entrega el gancho de bajo nivel
     public void TeclasExtendidas(int scan, int hid) => Assert.Equal(hid, ScanCodeToHid.Buscar(scan, extendida: true));
 
     [Theory]

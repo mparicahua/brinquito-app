@@ -64,6 +64,17 @@ public class KeyRouterTests
     }
 
     [Fact]
+    public void ShiftDerechoConUnNumeroLlevaElShift()
+    {
+        // El gancho de bajo nivel entrega Shift derecho con la marca de extendida.
+        Capturado().Procesar(new KeyStroke(0xA1, 0x36, true, true));
+
+        var d = _router.Procesar(new KeyStroke(0x31, 0x02, false, true));
+
+        Assert.Equal(new Teclas(0b0010_0000, 0x1E), d.Teclas);
+    }
+
+    [Fact]
     public void LasRepeticionesDeWindowsNoSeMandan()
     {
         Capturado().Procesar(A);

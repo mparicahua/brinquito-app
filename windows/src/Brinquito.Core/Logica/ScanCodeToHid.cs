@@ -98,6 +98,7 @@ public static class ScanCodeToHid
         t[0x1C] = 0x58; // Enter del teclado numérico
         t[0x1D] = 0xE4; // Ctrl derecho
         t[0x35] = 0x54; // / del teclado numérico
+        t[0x36] = 0xE5; // Shift derecho: el gancho de bajo nivel de Windows lo marca como extendido
         t[0x37] = 0x46; // Impr Pant
         t[0x38] = 0xE6; // Alt derecho (AltGr)
         t[0x45] = 0x53; // Bloq Num
