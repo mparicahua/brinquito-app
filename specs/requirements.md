@@ -2,7 +2,7 @@
 
 > Documento 1 de 3 de la especificación (Spec Driven Development).
 > Orden de lectura: **requirements.md** → [design.md](design.md) → [tasks.md](tasks.md).
-> Estado: borrador v0.1 (2026-12-30). Alcance: **primer hito**. Cualquier cambio de alcance se hace primero aquí.
+> Estado: v0.2 (2026-12-31). Alcance: **hito 1** (§4, programado) y **hito 2, teclado** (§8, propuesta). Cualquier cambio de alcance se hace primero aquí.
 
 ## 1. Visión
 
@@ -130,7 +130,7 @@ Formato: historia de usuario + criterios de aceptación en **EARS** (*Cuando… 
 
 Se mencionan para que el diseño no los cierre, pero **no** se diseñan ni se construyen ahora:
 
-- **Teclado** de la PC en el dispositivo (hito 2). El mismo mecanismo que el mouse puede crear un teclado virtual.
+- **Teclado** de la PC en el dispositivo: ahora es el hito 2, especificado en §8.
 - **Portapapeles** compartido en ambos sentidos (hito 3).
 - **Archivos:** arrastrar un archivo de la PC al dispositivo (hito 4).
 - Conexión por **Wi-Fi** (depuración inalámbrica de Android 11+): al final del plan, después de los demás hitos (Mharco, 2026-12-30). Hasta entonces, todo por USB.
@@ -146,3 +146,85 @@ Se mencionan para que el diseño no los cierre, pero **no** se diseñan ni se co
 | La PC no sabe dónde está el puntero en el dispositivo | No se puede volver empujando el borde | Tecla de regreso en el MVP (decidido); el borde se prueba después del hito. |
 | La aceleración del puntero de Android hace que el movimiento se sienta distinto | Menos natural | Ajuste de velocidad (RF-4.3); se revisa en la prueba en los equipos. |
 | El agente se cierra al desconectar el cable o al reiniciar el celular | Hay que relanzarlo | La PC lo vuelve a copiar e iniciar sola al reconectar (RF-7.5). |
+
+## 8. Hito 2: teclado
+
+> v0.3 del 2026-12-31. Mharco aceptó las dos decisiones que cambian lo que se ve en el celular (RF-11.2 y RF-13, opción A); el resto sigue el mismo camino del mouse.
+
+**Objetivo del hito:** mientras el mouse está en el celular, lo que se escribe en el teclado de la PC llega al celular como si fuera un teclado físico conectado, con la misma distribución de teclas, y nada de eso llega a las ventanas de la PC.
+
+Casos de uso nuevos:
+
+| ID | Caso de uso | Ejemplo |
+|----|-------------|---------|
+| CU-4 | Escribir en el celular con el teclado de la PC | Contestar un chat largo del celular sin usar el teclado de la pantalla |
+| CU-5 | Usar atajos de teclado en el celular | `Ctrl+C` y `Ctrl+V` dentro del celular, `Enter` para enviar, flechas para moverse en un texto |
+
+### RF-9 Escribir en el dispositivo — MVP del hito 2
+
+*Como usuario, quiero escribir en el celular con el teclado de la PC cuando el mouse está allí.*
+
+1. Mientras esté en Modo dispositivo, cada tecla que se presione o suelte en la PC debe llegar al dispositivo como una tecla de un **teclado físico** ("Brinquito Teclado"), no como texto suelto.
+2. Mientras esté en Modo dispositivo, ninguna tecla debe llegar a las ventanas de la PC (salvo las de RF-11.3 y RF-11.4).
+3. Mantener una tecla presionada debe repetirla en el dispositivo como en un teclado de verdad (la repetición la hace Android, no la PC).
+4. Se deben poder presionar a la vez al menos 6 teclas comunes más los modificadores (`Ctrl`, `Shift`, `Alt`, `Win`/Meta, izquierdos y derechos).
+5. La latencia de una tecla debe cumplir lo mismo que el movimiento (RNF-1): mediana ≤ 8 ms y p95 ≤ 16 ms por USB.
+
+### RF-10 Distribución del teclado — MVP del hito 2
+
+*Como usuario, quiero que la `ñ`, las tildes y los símbolos salgan en el celular donde están en mi teclado.*
+
+1. La PC debe mandar la **posición** de cada tecla (código HID), no la letra. Así el dispositivo se comporta como con cualquier teclado USB.
+2. La distribución la elige el usuario una sola vez en el dispositivo (*Ajustes → Teclado físico → Brinquito Teclado*), igual que la de Windows (por ejemplo, *Español (Latinoamérica)*).
+3. El menú del icono debe mostrar qué distribución usa Windows y recordar, en una frase, que se elige la misma en el celular.
+4. "Brinquito Teclado" debe identificarse siempre igual ante Android (mismo nombre y mismos números de fabricante y producto), para que el dispositivo recuerde la distribución elegida.
+5. `AltGr` debe llegar como `Alt` derecho y nada más (Windows agrega un `Ctrl` izquierdo falso al presionar `AltGr`; ese no se manda).
+6. Las teclas muertas (tildes, diéresis) y la `ñ` las resuelve Android con la distribución elegida.
+
+### RF-11 Teclas especiales y atajos — MVP del hito 2
+
+*Como usuario, quiero saber qué teclas van al celular y cuáles se quedan en la PC.*
+
+1. Letras, números, signos, `Enter`, `Retroceso`, `Supr`, `Tab`, `Esc`, flechas, `Inicio`, `Fin`, `RePág`, `AvPág`, `Insert`, `F1`–`F12`, teclado numérico y `Bloq Mayús` van al dispositivo. Android decide qué hace cada una (por ejemplo, `Esc` suele ser "Atrás").
+2. **Decidido (Mharco, 2026-12-31): atajos de Windows al celular.** En Modo dispositivo, la tecla `Win`, `Alt+Tab`, `Alt+F4`, `Ctrl+Esc` y `Alt+Esc` **van al celular** (Android decide qué hacen; por ejemplo, `Alt+Tab` suele mostrar las apps recientes) y la PC no reacciona.
+3. `Ctrl+Alt+Supr` y `Win+L` siempre son de Windows (ningún programa puede quitárselos): el mouse y el teclado vuelven a Modo PC (RF-7.4). Por eso, en Modo dispositivo, presionar `Ctrl` y `Alt` reales a la vez devuelve el mouse a la PC, como en el hito 1, y esa combinación no llega al celular. `AltGr` no cuenta como `Ctrl+Alt` (RF-10.5).
+4. Las teclas multimedia del teclado de la laptop (volumen, brillo, reproducir, micrófono) **se quedan en la PC** en este hito. Mandarlas al celular queda para después.
+5. `Impr Pant` se queda en la PC en este hito.
+
+### RF-12 Convivir con la tecla de regreso — MVP del hito 2
+
+*Como usuario, quiero volver a la PC con `Ctrl` derecho sin que el celular ni la PC se queden con teclas pegadas.*
+
+1. La tecla de regreso (`Ctrl` derecho) nunca se manda al dispositivo; los atajos con `Ctrl` se hacen con el `Ctrl` izquierdo.
+2. Al salir de Modo dispositivo por cualquier motivo (tecla de regreso, canal perdido, sesión bloqueada), la PC debe mandar "ninguna tecla presionada" antes de liberar el teclado, para que nada quede pegado en el dispositivo.
+3. Si una tecla se presionó en Modo dispositivo y se suelta ya en Modo PC, ese "soltar" no debe llegar a Windows.
+4. Si una tecla se presionó en Modo PC y se suelta en Modo dispositivo (por ejemplo, el usuario tenía `Shift` abajo al saltar), ese "soltar" debe llegar a Windows y no al dispositivo.
+5. El estado de `Bloq Mayús` y `Bloq Num` del dispositivo es independiente del de la PC.
+
+### RF-13 Cuándo existe el teclado en el dispositivo — MVP del hito 2
+
+**Decidido (Mharco, 2026-12-31): opción A.** Cuando Android ve un teclado físico, esconde el teclado de la pantalla. Hay dos formas:
+
+| Opción | Qué ve Mharco | Costo |
+|--------|---------------|-------|
+| **A. Solo en Modo dispositivo** ✅ (elegida) | El teclado aparece al saltar al celular y se quita al volver a la PC. Cuando el mouse está en la PC y se toca el celular con el dedo, el teclado de la pantalla sale normal. | El agente crea y quita el teclado en cada salto (unos milisegundos). Puede salir un aviso corto de Android al conectarlo; se revisa en la prueba. |
+| B. Todo el tiempo conectado | El teclado está conectado mientras Brinquito esté conectado. | Más simple, pero al tocar el celular con el dedo el teclado de la pantalla no sale, salvo que se active *Usar teclado en pantalla* en los ajustes de Android. |
+
+### Requisitos no funcionales que cambian
+
+- **RNF-8 (privacidad):** el registro de Brinquito y la medición nunca guardan qué teclas se presionaron; solo cuentan mensajes y tiempos.
+- **RNF-9 (pruebas):** la tabla de códigos de teclas de Windows a HID, el estado del teclado y el reporte HID se desarrollan con TDD, con la misma cobertura mínima.
+
+### Fuera del hito 2
+
+- Escribir texto de un tirón (pegar en el celular lo copiado en la PC): es el hito 3, portapapeles.
+- Teclas multimedia en el celular y elegir otra tecla de regreso.
+- Cambiar la distribución del celular desde Brinquito.
+
+### Riesgos del hito 2
+
+| Riesgo | Impacto | Qué se hace |
+|--------|---------|-------------|
+| HyperOS no deja elegir la distribución de un teclado virtual, o no la recuerda | Las teclas `ñ`, tildes o símbolos salen cambiados | Se prueba primero en el POCO con el prototipo (T7.1) antes de construir la parte de Windows, como se hizo con el mouse. |
+| Una ventana de Windows abierta como administrador está al frente al saltar | El gancho de teclado de un programa normal no ve las teclas que van a esa ventana | Se documenta; se prueba en T9.4. Si molesta, se ve después ejecutar Brinquito como administrador. |
+| Android muestra un aviso cada vez que se conecta el teclado (opción A) | Ruido en cada salto | Se mide en la prueba; si molesta, se cambia a la opción B. |

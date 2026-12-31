@@ -2,6 +2,7 @@
 
 > Documento 3 de 3. Cómo se construye lo que piden [requirements.md](requirements.md) con el diseño de [design.md](design.md).
 > Estado: v0.4 (2026-12-30): Fases 1 a 5 programadas en el PR del hito 1 (protocolo, agente, núcleo, ADB, Windows y bandeja). Falta la prueba en los equipos ([docs/probar-hito1.md](../docs/probar-hito1.md)) y proteger `main` (T0.6).
+> Hito 2 (teclado): fases 7 a 10, al final de este documento (2026-12-31).
 > Hito 1: **el mouse cruza el borde de la PC y mueve un puntero en el celular de forma fluida**, con clics, rueda y una forma segura de volver.
 
 ## Cómo leer este plan
@@ -120,4 +121,44 @@ Objetivo: el usuario nunca se queda sin mouse, y la fluidez se mide con números
 
 ## Después del hito 1 (sin tareas todavía)
 
-Teclado (hito 2), portapapeles (hito 3), archivos (hito 4) y varios dispositivos. **Wi-Fi al final del plan** (depuración inalámbrica de ADB): decidido por Mharco el 2026-12-30; hasta entonces, todo por USB. También: investigar si el agente puede leer la posición del puntero de Android en ≤ 20 ms y, si se puede, volver a la PC empujando el borde del dispositivo (design.md §4.4). Cada uno empieza con su propia sección en requirements.md.
+Portapapeles (hito 3), archivos (hito 4) y varios dispositivos. **Wi-Fi al final del plan** (depuración inalámbrica de ADB): decidido por Mharco el 2026-12-30; hasta entonces, todo por USB. También: investigar si el agente puede leer la posición del puntero de Android en ≤ 20 ms y, si se puede, volver a la PC empujando el borde del dispositivo (design.md §4.4). Cada uno empieza con su propia sección en requirements.md.
+
+---
+
+# Hito 2: teclado
+
+> Requisitos en [requirements.md §8](requirements.md#8-hito-2-teclado) y diseño en [design.md §11](design.md#11-hito-2-teclado). Decidido por Mharco el 2026-12-31: el teclado existe solo en Modo dispositivo (RF-13, opción A) y los atajos de Windows van al celular (RF-11.2).
+> Hito 2: **lo que se escribe en el teclado de la PC sale en el celular mientras el mouse está allí, con la `ñ`, las tildes y los atajos, y nada queda pegado al volver**.
+
+## Fase 7 — Riesgo primero: el teclado UHID en el POCO
+
+- [ ] **T7.1** Prueba rápida: el prototipo `PruebaUhid` gana un modo `teclado` que crea "Brinquito Teclado", escribe `hola ñ á @` con los códigos HID de un teclado en español y lo quita. Guía en `docs/prototipo-uhid.md`. — **[Claude]** prepara (CI), **[Mharco]** prueba en el POCO: en *Ajustes → Teclado físico* aparece "Brinquito Teclado", se le puede poner *Español (Latinoamérica)* y el texto sale bien en una nota; anotar si sale algún aviso al conectarlo y si la distribución se recuerda la segunda vez. (RF-10, riesgo de §8)
+
+> **Punto de control:** si la distribución no se puede elegir o no se recuerda, se para y se decide con Mharco antes de seguir.
+
+## Fase 8 — Protocolo versión 2 y agente (TDD)
+
+Pruebas primero:
+- [ ] **T8.1** Vectores nuevos en `protocolo/vectores.json` (versión 2): `TECLAS` vacío, con `Shift` izquierdo y A, con los 8 modificadores y 6 teclas; `TECLADO(1)` y `TECLADO(0)`. Pruebas en C# y Kotlin contra ellos. — **[Claude]** (RF-9)
+- [ ] **T8.2** Pruebas de `HidKeyboardDescriptor` y del `UHID_CREATE2` del teclado (nombre, números de fabricante y producto fijos), y del reporte de 8 bytes. — **[Claude]** (RF-9, RF-10.4)
+- [ ] **T8.3** Pruebas de la sesión del agente: `TECLAS` antes de `TECLADO(1)` se ignora; `TECLADO(0)` y el cierre mandan `UHID_DESTROY` del teclado sin tocar el mouse. — **[Claude]** (RF-13)
+
+Código:
+- [ ] **T8.4** Implementar protocolo v2, `HidKeyboardDescriptor` y `UhidKeyboard` hasta verde. — **[Claude]**
+
+## Fase 9 — Núcleo y Windows (TDD)
+
+Pruebas primero:
+- [ ] **T9.1** Pruebas de `ScanCodeToHid`: todas las teclas de un teclado en español de laptop (incluida `<` `>`, `ñ`, `´`, `¿`), extendidas (flechas, `Supr`, `Inicio`, `Ctrl` y `Alt` derechos), teclado numérico, `Pausa`; desconocidas dan "sin código". — **[Claude]** (RF-10.1, RF-11.1)
+- [ ] **T9.2** Pruebas de `KeyboardState` y `KeyRouter`: repetición de Windows no cambia el estado; 7 teclas abajo dejan 6; `AltGr` da solo `Alt` derecho; `Ctrl` derecho nunca se manda; multimedia e `Impr Pant` se quedan en la PC; `Win`, `Alt+Tab` y `Alt+F4` van al dispositivo (RF-11.2); `Ctrl`+`Alt` reales vuelven a la PC; "soltar" de una tecla presionada en el otro modo va a quien corresponde. — **[Claude]** (RF-9, RF-10.5, RF-11, RF-12)
+- [ ] **T9.3** Pruebas de `ModeStateMachine`: al entrar, bloquear teclado (y `TECLADO(1)`); al salir por cualquier motivo, primero `TECLAS` vacío, luego liberar. — **[Claude]** (RF-12.2, RF-13)
+
+Código:
+- [ ] **T9.4** Implementar todo lo anterior hasta verde, el gancho de teclado que bloquea y `KeyboardLayoutName` en el menú del icono. — Verificación: compila y pasa en CI. **[Claude]** (RF-9.2, RF-10.3)
+
+## Fase 10 — Prueba en el POCO y documentación
+
+- [ ] **T10.1** `docs/probar-hito2.md` (pasos) y `docs/pruebas-hito2.md` (tabla de resultados). — **[Claude]**
+- [ ] **T10.2** Probar en la laptop con el POCO: escribir un párrafo con tildes, `ñ`, `@`, `¿?`; `Ctrl+C`/`Ctrl+V` dentro del celular; `Enter` en un chat; mantener una letra; `Alt+Tab` y `Win` llegan al celular; nada se escribe en la PC; `Ctrl` derecho vuelve y no queda nada pegado (ni en el celular ni en la PC); desconectar el cable mientras se escribe. — **[Mharco]** (RF-9 a RF-13)
+- [ ] **T10.3** Medir la latencia del teclado con **Ver medición** y anotarla. — **[Mharco]** (RF-9.5)
+- [ ] **T10.4** README: sección de teclado y cómo elegir la distribución en el celular. — **[Claude]**

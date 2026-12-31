@@ -2,7 +2,7 @@
 
 > Documento 2 de 3. Responde *cómo* se cumplen los requisitos de [requirements.md](requirements.md).
 > Las tareas para construirlo están en [tasks.md](tasks.md).
-> Estado: v0.5 (2026-12-30): hito 1 programado. Decididos el mecanismo del puntero (UHID) y la vuelta a la PC (tecla de regreso); capas, reglas y decisiones en [docs/arquitectura.md](../docs/arquitectura.md) y [docs/adr/](../docs/adr/). Alcance: primer hito.
+> Estado: v0.5 (2026-12-30): hito 1 programado. Decididos el mecanismo del puntero (UHID) y la vuelta a la PC (tecla de regreso); capas, reglas y decisiones en [docs/arquitectura.md](../docs/arquitectura.md) y [docs/adr/](../docs/adr/). Alcance: hito 1 (programado) y, en §11, propuesta del hito 2 (teclado, 2026-12-31).
 
 ## 1. Decisiones principales
 
@@ -232,6 +232,8 @@ Todos los números en *little-endian*. Cada mensaje empieza con un byte de tipo 
 | `0x10` | `MOVER` | PC → agente | dx (i16), dy (i16) | 5 |
 | `0x11` | `BOTONES` | PC → agente | máscara: bit 0 izquierdo, 1 derecho, 2 central (u8) | 2 |
 | `0x12` | `RUEDA` | PC → agente | pasos verticales (i8) | 2 |
+| `0x13` | `TECLAS` | PC → agente | **hito 2:** modificadores (u8) + 6 códigos de tecla HID (u8 cada uno, 0 = vacío) | 8 |
+| `0x14` | `TECLADO` | PC → agente | **hito 2:** 1 = crear el teclado, 0 = quitarlo (u8), RF-13 | 2 |
 | `0x20` | `LATIDO` | ambos | marca de tiempo de la PC en µs (u64) | 9 |
 | `0x21` | `ECO` | agente → PC | la marca recibida (u64) + cuándo se escribió en UHID, en µs del agente (u64) | 17 |
 | `0x7F` | `CHAU` | PC → agente | — | 1 |
@@ -307,3 +309,75 @@ Solo compila y prueba: no publica versiones. Las versiones (Releases de GitHub) 
 4. Project Gameface en Android (cursor con servicio de accesibilidad): <https://developers.googleblog.com/en/project-gameface-launches-on-android/>
 5. Pull request de UHID en scrcpy, con pruebas en Android 6, 10 y 11: <https://github.com/Genymobile/scrcpy/pull/4473>
 6. AdvancedSharpAdbClient (NuGet 3.7.17, Apache-2.0): <https://www.nuget.org/packages/AdvancedSharpAdbClient>
+7. USB HID Usage Tables, página 0x07 (teclado), para los códigos de tecla del hito 2: <https://usb.org/document-library/hid-usage-tables-15>
+8. Android: cómo trata los teclados físicos (archivos de distribución y de caracteres): <https://source.android.com/docs/core/interaction/input/keyboard-devices>
+
+## 11. Hito 2: teclado
+
+Responde a requirements.md §8 (v0.3: decisiones de Mharco del 2026-12-31 incluidas). Sigue el mismo camino que el mouse: la PC lee la tecla, el núcleo decide si va al dispositivo y el agente la escribe en un **teclado virtual UHID** ([ADR 0011](../docs/adr/0011-teclado-virtual-uhid-por-posicion.md)).
+
+### 11.1 Decisiones
+
+| Decisión | Elección | Por qué |
+|----------|----------|---------|
+| Cómo llega la tecla a Android | Un segundo dispositivo UHID, **"Brinquito Teclado"**, con el descriptor estándar de un teclado (reporte de 8 bytes: modificadores, un byte reservado y 6 teclas) | Android lo trata como un teclado USB: repetición, distribución, `Bloq Mayús` y atajos los hace él. Es el mismo mecanismo que ya funciona con el mouse en el POCO. |
+| Qué manda la PC | La **posición** de la tecla (código de uso HID de la página 0x07), no el carácter | Un teclado USB no manda letras. Con la posición, la `ñ`, las tildes y `AltGr` salen bien si en Android se elige la misma distribución que en Windows (RF-10). Traducir a texto en la PC no sirve: UHID no tiene forma de mandar texto, y los atajos (`Ctrl+C`) necesitan teclas. |
+| Dispositivo aparte o compuesto | **Aparte** del mouse (otro `open` de `/dev/uhid`) | El mouse del hito 1 no se toca; cada uno se crea y se quita por su cuenta (necesario para la opción A de RF-13). |
+| Captura en Windows | El **gancho de teclado de bajo nivel** que ya existe (`WH_KEYBOARD_LL`), ahora también para bloquear | Ya está instalado para la tecla de regreso. Da el código de exploración (*scan code*) y si la tecla es extendida, que es lo que hace falta para saber la posición. Raw Input de teclado no hace falta. |
+| Mensaje | `TECLAS` con el **estado completo** (modificadores + hasta 6 teclas), como `BOTONES` | Un mensaje perdido no deja una tecla pegada; al salir se manda `TECLAS` vacío. |
+| Versión del protocolo | Sube a **2** | Un agente viejo responde `ERROR` por versión y la PC copia el jar nuevo (§5.1). |
+
+### 11.2 Componentes nuevos
+
+| Componente | Lado | Responsabilidad | Requisitos |
+|------------|------|-----------------|------------|
+| `ScanCodeToHid` | Core | Tabla pura: (código de exploración, extendida) de Windows → código HID. Incluye las teclas de los teclados ISO en español (la tecla `<` `>` es 0x64), el teclado numérico, `Pausa` y las flechas extendidas. Una tecla sin código conocido se ignora. | RF-10.1, RF-11.1 |
+| `KeyboardState` | Core | Lleva qué teclas están abajo **en el dispositivo**: aplica "bajó/subió", ignora las repeticiones de Windows, arma el mensaje `TECLAS` (modificadores en bits, hasta 6 teclas en orden de llegada; si hay 7 o más, la séptima no entra, como en un teclado real) y sabe qué "soltar" le toca a Windows (RF-12.3, RF-12.4). | RF-9.3, RF-9.4, RF-12 |
+| `KeyRouter` | Core | Decide para cada tecla: va al dispositivo, se queda en Windows (multimedia e `Impr Pant`; los atajos de Windows van al dispositivo, RF-11.2) o es la tecla de regreso. Filtra el `Ctrl` izquierdo falso de `AltGr`. | RF-9.2, RF-10.5, RF-11, RF-12.1 |
+| `ModeStateMachine` (cambia) | Core | Al entrar en Modo dispositivo: `bloquear teclado` y `TECLADO(1)`. Al salir: primero `TECLAS` vacío, después `liberar` (mouse y teclado) y `TECLADO(0)`. | RF-12.2, RF-13 |
+| `LowLevelHooks` (cambia) | Windows | El callback de teclado pasa código de exploración, banderas y tecla virtual, y devuelve 1 (descartar) cuando el núcleo dejó la bandera de bloqueo de esa tecla en verdadero. Sigue sin esperar nada. | RF-9.2 |
+| `KeyboardLayoutName` | Windows | Lee la distribución activa de Windows (`GetKeyboardLayoutName`) para mostrarla en el menú. | RF-10.3 |
+| `HidKeyboardDescriptor` | Agente | Descriptor HID de teclado de arranque: 8 modificadores, 1 byte reservado, 6 teclas (0x00–0xE7) y reporte de salida de 5 luces (Bloq Num, Bloq Mayús…). | RF-9 |
+| `UhidKeyboard` | Agente | Abre `/dev/uhid`, manda `UHID_CREATE2` con nombre "Brinquito Teclado", bus virtual y números de fabricante y producto fijos (RF-10.4); convierte `TECLAS` en un `UHID_INPUT2` de 8 bytes; lee y descarta lo que manda el kernel (las luces). `UHID_DESTROY` al quitarlo o al cerrar. | RF-9, RF-13 |
+
+El bloqueo del teclado en el gancho es por tecla: el núcleo calcula de antemano qué teclas virtuales se dejan pasar (multimedia, `Impr Pant`) y el callback solo consulta esa tabla, sin llamar al núcleo de forma que pueda esperar.
+
+### 11.3 Flujo de una tecla
+
+```mermaid
+sequenceDiagram
+    participant T as Teclado de la PC
+    participant HK as Gancho WH_KEYBOARD_LL
+    participant KR as KeyRouter + KeyboardState
+    participant AG as Agente
+    participant K as Kernel (/dev/uhid)
+
+    T->>HK: Shift izq. baja (scan 0x2A)
+    HK->>KR: bajó 0x2A
+    KR-->>HK: descartar (Modo dispositivo)
+    KR->>AG: TECLAS(mod=Shift izq., [])
+    T->>HK: tecla A baja (scan 0x1E)
+    KR->>AG: TECLAS(mod=Shift izq., [0x04])
+    AG->>K: UHID_INPUT2 [02 00 04 00 00 00 00 00]
+    Note over K: Android escribe "A"
+    T->>HK: Ctrl derecho baja
+    KR->>AG: TECLAS(0, [])
+    KR->>KR: volver a Modo PC (liberar)
+```
+
+### 11.4 Cuándo existe el teclado (RF-13)
+
+Con la opción A (elegida por Mharco el 2026-12-31), el agente crea "Brinquito Teclado" al recibir `TECLADO(1)` y lo quita con `TECLADO(0)`; el mouse sigue creado todo el tiempo, como en el hito 1. La decisión queda en [ADR 0012](../docs/adr/0012-cuando-existe-el-teclado.md).
+
+### 11.5 Atajos de Windows (RF-11.2)
+
+El gancho de bajo nivel puede descartar `Win`, `Alt+Tab`, `Alt+F4`, `Ctrl+Esc` y `Alt+Esc`, así que se pueden mandar al celular. No puede con `Ctrl+Alt+Supr` ni con `Win+L`: para esos se mantiene lo del hito 1 (al ver `Ctrl` y `Alt` reales abajo a la vez, o un cambio de sesión, se vuelve a Modo PC). El `Ctrl` falso que Windows agrega con `AltGr` se reconoce porque su código de exploración trae la marca 0x200 y llega justo antes del `Alt` derecho.
+
+### 11.6 Pruebas
+
+| Nivel | Qué se prueba |
+|-------|---------------|
+| Unitarias C# | `ScanCodeToHid` (letras, números, ISO en español, extendidas, numérico, desconocidas), `KeyboardState` (repeticiones, 7 teclas, modificadores, "soltar" que le toca a Windows), `KeyRouter` (`AltGr`, tecla de regreso, multimedia, atajos según la decisión), nuevas transiciones de `ModeStateMachine`. |
+| Unitarias Kotlin | `HidKeyboardDescriptor`, bytes exactos de `UHID_CREATE2` del teclado y del reporte de 8 bytes. |
+| Contrato | Vectores nuevos de `TECLAS` y `TECLADO` en `protocolo/vectores.json` (versión 2). |
+| En los equipos | Lista nueva en `docs/pruebas-hito2.md`: escribir con tildes y `ñ`, `@` con `AltGr`, atajos, repetición, nada llega a la PC, nada queda pegado al volver. |
