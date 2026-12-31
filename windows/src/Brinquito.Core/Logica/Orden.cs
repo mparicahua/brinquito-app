@@ -16,3 +16,9 @@ public sealed record MoverPuntero(int X, int Y) : Orden;
 
 /// <summary>Mandar un mensaje al agente.</summary>
 public sealed record EnviarMensaje(Mensaje Mensaje) : Orden;
+
+/// <summary>Bloquear el teclado para Windows: las teclas van al dispositivo (RF-9.2).</summary>
+public sealed record CapturarTeclado : Orden;
+
+/// <summary>Devolver el teclado a Windows (RF-12).</summary>
+public sealed record LiberarTeclado : Orden;

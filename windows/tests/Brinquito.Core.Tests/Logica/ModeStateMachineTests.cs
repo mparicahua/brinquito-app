@@ -37,7 +37,7 @@ public class ModeStateMachineTests
 
         Assert.Equal(DeviceMode.OnDevice, m.Modo);
         Assert.Equal<Orden>(
-            [new CapturarMouse(), new EnviarMensaje(new Mover(1, 0)), new EnviarMensaje(new Mover(-1, 0))],
+            [new CapturarMouse(), new CapturarTeclado(), new EnviarMensaje(new Mover(1, 0)), new EnviarMensaje(new Mover(-1, 0)), new EnviarMensaje(new Teclado(true))],
             ordenes);
     }
 
@@ -50,7 +50,7 @@ public class ModeStateMachineTests
 
         Assert.Equal(DeviceMode.Ready, m.Modo);
         Assert.Equal<Orden>(
-            [new LiberarMouse(), new MoverPuntero(1919, 500), new EnviarMensaje(new Botones(MouseButtons.None))],
+            [new LiberarMouse(), new LiberarTeclado(), new MoverPuntero(1919, 500), new EnviarMensaje(new Botones(MouseButtons.None)), new EnviarMensaje(Teclas.Vacio), new EnviarMensaje(new Teclado(false))],
             ordenes);
     }
 
@@ -81,7 +81,7 @@ public class ModeStateMachineTests
         var ordenes = m.CanalPerdido();
 
         Assert.Equal(DeviceMode.NoDevice, m.Modo);
-        Assert.Equal<Orden>([new LiberarMouse(), new MoverPuntero(1919, 500)], ordenes);
+        Assert.Equal<Orden>([new LiberarMouse(), new LiberarTeclado(), new MoverPuntero(1919, 500)], ordenes);
     }
 
     [Fact]

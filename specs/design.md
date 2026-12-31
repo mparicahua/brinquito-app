@@ -332,15 +332,15 @@ Responde a requirements.md §8 (v0.3: decisiones de Mharco del 2026-12-31 inclui
 | Componente | Lado | Responsabilidad | Requisitos |
 |------------|------|-----------------|------------|
 | `ScanCodeToHid` | Core | Tabla pura: (código de exploración, extendida) de Windows → código HID. Incluye las teclas de los teclados ISO en español (la tecla `<` `>` es 0x64), el teclado numérico, `Pausa` y las flechas extendidas. Una tecla sin código conocido se ignora. | RF-10.1, RF-11.1 |
-| `KeyboardState` | Core | Lleva qué teclas están abajo **en el dispositivo**: aplica "bajó/subió", ignora las repeticiones de Windows, arma el mensaje `TECLAS` (modificadores en bits, hasta 6 teclas en orden de llegada; si hay 7 o más, la séptima no entra, como en un teclado real) y sabe qué "soltar" le toca a Windows (RF-12.3, RF-12.4). | RF-9.3, RF-9.4, RF-12 |
-| `KeyRouter` | Core | Decide para cada tecla: va al dispositivo, se queda en Windows (multimedia e `Impr Pant`; los atajos de Windows van al dispositivo, RF-11.2) o es la tecla de regreso. Filtra el `Ctrl` izquierdo falso de `AltGr`. | RF-9.2, RF-10.5, RF-11, RF-12.1 |
-| `ModeStateMachine` (cambia) | Core | Al entrar en Modo dispositivo: `bloquear teclado` y `TECLADO(1)`. Al salir: primero `TECLAS` vacío, después `liberar` (mouse y teclado) y `TECLADO(0)`. | RF-12.2, RF-13 |
+| `KeyRouter` (estado) | Core | Además lleva qué teclas están abajo **en el dispositivo**: ignora las repeticiones de Windows, arma el mensaje `TECLAS` (modificadores en bits, hasta 6 teclas en orden de llegada; una séptima entra cuando se suelta alguna) y sabe qué "soltar" le toca a Windows (RF-12.3, RF-12.4). | RF-9.3, RF-9.4, RF-12 |
+| `KeyRouter` | Core | Lo llama el gancho de teclado en su hilo, con un candado corto que nunca espera E/S. Decide para cada tecla: va al dispositivo, se queda en Windows (multimedia e `Impr Pant`; los atajos de Windows van al dispositivo, RF-11.2) o es la tecla de regreso. Filtra el `Ctrl` izquierdo falso de `AltGr`. | RF-9.2, RF-10.5, RF-11, RF-12.1 |
+| `ModeStateMachine` (cambia) | Core | Al entrar en Modo dispositivo: `bloquear teclado` y `TECLADO(1)`. Al salir: primero `liberar` (mouse y teclado, para que el usuario los tenga de vuelta aunque falle lo demás), después `BOTONES(0)`, `TECLAS` vacío y `TECLADO(0)`. El agente también suelta todas las teclas antes de quitar el teclado. | RF-12.2, RF-13 |
 | `LowLevelHooks` (cambia) | Windows | El callback de teclado pasa código de exploración, banderas y tecla virtual, y devuelve 1 (descartar) cuando el núcleo dejó la bandera de bloqueo de esa tecla en verdadero. Sigue sin esperar nada. | RF-9.2 |
-| `KeyboardLayoutName` | Windows | Lee la distribución activa de Windows (`GetKeyboardLayoutName`) para mostrarla en el menú. | RF-10.3 |
+| `DistribucionDeTeclado` | Windows | Nombre de la distribución activa (`GetKeyboardLayoutName`), en el menú del icono. | RF-10.3 |
 | `HidKeyboardDescriptor` | Agente | Descriptor HID de teclado de arranque: 8 modificadores, 1 byte reservado, 6 teclas (0x00–0xE7) y reporte de salida de 5 luces (Bloq Num, Bloq Mayús…). | RF-9 |
-| `UhidKeyboard` | Agente | Abre `/dev/uhid`, manda `UHID_CREATE2` con nombre "Brinquito Teclado", bus virtual y números de fabricante y producto fijos (RF-10.4); convierte `TECLAS` en un `UHID_INPUT2` de 8 bytes; lee y descarta lo que manda el kernel (las luces). `UHID_DESTROY` al quitarlo o al cerrar. | RF-9, RF-13 |
+| `TecladoUhid` | Agente | Abre su propio `/dev/uhid`, manda `UHID_CREATE2` con nombre "Brinquito Teclado", **bus USB** (Android solo deja elegir la distribución de los teclados que considera externos, y uno en el bus virtual cuenta como interno) y números de fabricante y producto fijos (0 y 0, RF-10.4); convierte `TECLAS` en un `UHID_INPUT2` de 8 bytes; lee y descarta lo que manda el kernel (las luces). `UHID_DESTROY` al quitarlo o al cerrar. | RF-9, RF-13 |
 
-El bloqueo del teclado en el gancho es por tecla: el núcleo calcula de antemano qué teclas virtuales se dejan pasar (multimedia, `Impr Pant`) y el callback solo consulta esa tabla, sin llamar al núcleo de forma que pueda esperar.
+El gancho le pasa cada tecla a `KeyRouter` y descarta la que este marca para el dispositivo. `KeyRouter` es lógica pura (tablas y conjuntos en memoria): no manda nada ni espera; el envío al agente lo hace el controlador, que solo pone el mensaje en la cola.
 
 ### 11.3 Flujo de una tecla
 
@@ -348,7 +348,7 @@ El bloqueo del teclado en el gancho es por tecla: el núcleo calcula de antemano
 sequenceDiagram
     participant T as Teclado de la PC
     participant HK as Gancho WH_KEYBOARD_LL
-    participant KR as KeyRouter + KeyboardState
+    participant KR as KeyRouter
     participant AG as Agente
     participant K as Kernel (/dev/uhid)
 
@@ -377,7 +377,7 @@ El gancho de bajo nivel puede descartar `Win`, `Alt+Tab`, `Alt+F4`, `Ctrl+Esc` y
 
 | Nivel | Qué se prueba |
 |-------|---------------|
-| Unitarias C# | `ScanCodeToHid` (letras, números, ISO en español, extendidas, numérico, desconocidas), `KeyboardState` (repeticiones, 7 teclas, modificadores, "soltar" que le toca a Windows), `KeyRouter` (`AltGr`, tecla de regreso, multimedia, atajos según la decisión), nuevas transiciones de `ModeStateMachine`. |
+| Unitarias C# | `ScanCodeToHid` (letras, números, ISO en español, extendidas, numérico, desconocidas), `KeyRouter` (repeticiones, 7 teclas, modificadores, "soltar" que le toca a Windows, `AltGr`, tecla de regreso, multimedia, atajos al dispositivo), nuevas transiciones de `ModeStateMachine`. |
 | Unitarias Kotlin | `HidKeyboardDescriptor`, bytes exactos de `UHID_CREATE2` del teclado y del reporte de 8 bytes. |
 | Contrato | Vectores nuevos de `TECLAS` y `TECLADO` en `protocolo/vectores.json` (versión 2). |
 | En los equipos | Lista nueva en `docs/pruebas-hito2.md`: escribir con tildes y `ñ`, `@` con `AltGr`, atajos, repetición, nada llega a la PC, nada queda pegado al volver. |

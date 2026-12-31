@@ -3,6 +3,7 @@ package dev.brinquito.agente.servidor
 import dev.brinquito.agente.Contrato
 import dev.brinquito.agente.protocolo.CodigoError
 import dev.brinquito.agente.protocolo.Mensaje
+import dev.brinquito.agente.uhid.HidKeyboardDescriptor
 import dev.brinquito.agente.uhid.Particion
 import dev.brinquito.agente.uhid.UhidEvents
 
@@ -12,6 +13,8 @@ import dev.brinquito.agente.uhid.UhidEvents
  *
  * @param relojMicros hora del agente en µs, para el `ECO` (T5.3).
  * @param android versión mayor de Android, para el `LISTO`.
+ * @param teclado "Brinquito Teclado" del hito 2; se crea con `TECLADO(1)` y se quita con `TECLADO(0)` (RF-13).
+ *   Sin teclado, esos mensajes se ignoran.
  */
 class Sesion(
     private val mouse: MouseVirtual,
@@ -19,10 +22,12 @@ class Sesion(
     private val android: Int = 0,
     private val ancho: Int = 0,
     private val alto: Int = 0,
+    private val teclado: TecladoVirtual? = null,
 ) {
     private var saludada = false
     private var mouseCreado = false
     private var botones = 0
+    private var tecladoCreado = false
 
     /** `true` cuando la conexión debe cerrarse (después de `CHAU` o de un error). */
     var terminada = false
@@ -49,6 +54,18 @@ class Sesion(
                 emptyList()
             }
 
+            is Mensaje.Teclas -> {
+                if (tecladoCreado) {
+                    teclado?.reporte(HidKeyboardDescriptor.reporte(mensaje.modificadores and 0xFF, mensaje.teclas.take(6)))
+                }
+                emptyList()
+            }
+
+            is Mensaje.Teclado -> {
+                if (mensaje.crear) crearTeclado() else quitarTeclado()
+                emptyList()
+            }
+
             is Mensaje.Latido -> {
                 listOf(Mensaje.Eco(mensaje.marca, relojMicros()))
             }
@@ -65,14 +82,35 @@ class Sesion(
         }
     }
 
-    /** Cierra la sesión: suelta los botones y quita el mouse. Se puede llamar varias veces. */
+    /** Cierra la sesión: suelta los botones y las teclas, y quita el mouse y el teclado. Se puede llamar varias veces. */
     fun terminar() {
         terminada = true
+        quitarTeclado()
         if (mouseCreado) {
             mouseCreado = false
             sinErrores { mouse.reporte(UhidEvents.reporteMouse(botones = 0, dx = 0, dy = 0)) }
             mouse.destruir()
         }
+    }
+
+    private fun crearTeclado() {
+        val teclado = teclado ?: return
+        if (tecladoCreado) return
+        try {
+            teclado.crear()
+            tecladoCreado = true
+        } catch (e: Exception) {
+            // Sin teclado, el mouse sigue funcionando: no se corta la conexión.
+            System.err.println("brinquito: no pude crear el teclado virtual: ${e.message}")
+        }
+    }
+
+    private fun quitarTeclado() {
+        val teclado = teclado ?: return
+        if (!tecladoCreado) return
+        tecladoCreado = false
+        sinErrores { teclado.reporte(HidKeyboardDescriptor.reporte(0, emptyList())) }
+        teclado.destruir()
     }
 
     private fun saludar(mensaje: Mensaje): List<Mensaje> {

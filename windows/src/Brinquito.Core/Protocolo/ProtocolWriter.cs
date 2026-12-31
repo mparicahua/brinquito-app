@@ -14,6 +14,8 @@ public static class ProtocolWriter
         TipoMensaje.Mover => 5,
         TipoMensaje.Botones => 2,
         TipoMensaje.Rueda => 2,
+        TipoMensaje.Teclas => 8,
+        TipoMensaje.Teclado => 2,
         TipoMensaje.Latido => 9,
         TipoMensaje.Eco => 17,
         TipoMensaje.Chau => 1,
@@ -49,6 +51,18 @@ public static class ProtocolWriter
                 break;
             case Rueda r:
                 carga[0] = unchecked((byte)r.Pasos);
+                break;
+            case Teclas k:
+                carga[0] = k.Modificadores;
+                carga[1] = k.T1;
+                carga[2] = k.T2;
+                carga[3] = k.T3;
+                carga[4] = k.T4;
+                carga[5] = k.T5;
+                carga[6] = k.T6;
+                break;
+            case Teclado t:
+                carga[0] = t.Crear ? (byte)1 : (byte)0;
                 break;
             case Latido t:
                 BinaryPrimitives.WriteUInt64LittleEndian(carga, t.Marca);

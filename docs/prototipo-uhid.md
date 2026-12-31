@@ -92,3 +92,7 @@ Para **cada equipo** (POCO y tablet):
 - La salida completa de PowerShell (copiar y pegar).
 
 Con eso se marca T0.7 en [tasks.md](../specs/tasks.md) y se sigue con la Fase 1, o se decide el plan B.
+
+## 7. Prueba rápida del teclado (hito 2)
+
+La prueba del teclado virtual (`PruebaTeclado`, tarea T7.1) está en [probar-hito2.md](probar-hito2.md) §1.

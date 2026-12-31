@@ -6,9 +6,10 @@
 App para Windows que lleva el teclado y el mouse de la PC al celular Android, sin espejar la pantalla.
 Empujas el mouse contra el borde de la pantalla y el puntero "brinca" al celular.
 
-> **En construcción.** Primer hito, ya programado y en prueba: el mouse cruza el borde de la pantalla, mueve el
-> puntero del celular con clics y rueda, y vuelve a la PC con `Ctrl` derecho. Por ahora solo por USB; el teclado,
-> el portapapeles y la conexión por Wi-Fi vienen después.
+> **En construcción.** Hito 1 (listo): el mouse cruza el borde de la pantalla, mueve el puntero del celular con
+> clics y rueda, y vuelve a la PC con `Ctrl` derecho. Hito 2 (en prueba): mientras el mouse está en el celular, lo
+> que escribes en el teclado de la PC sale en el celular. Por ahora solo por USB; el portapapeles y la conexión por
+> Wi-Fi vienen después.
 
 ## Probarlo
 
@@ -17,8 +18,11 @@ Empujas el mouse contra el borde de la pantalla y el puntero "brinca" al celular
    `C:\platform-tools` (o en el `PATH`).
 3. Descarga **Brinquito** de los artefactos del CI, descomprímelo y abre `Brinquito.exe`.
 4. Cuando el icono se ponga turquesa, empuja el mouse contra el borde derecho. `Ctrl` derecho lo trae de vuelta.
+5. Para escribir en el celular: la primera vez, en el celular elige para **Brinquito Teclado** la misma
+   distribución que usa Windows (Ajustes → Teclado físico). El menú del icono te dice cuál es.
 
-Paso a paso y lista de pruebas: [docs/probar-hito1.md](docs/probar-hito1.md).
+Paso a paso y lista de pruebas: [docs/probar-hito1.md](docs/probar-hito1.md) (mouse) y
+[docs/probar-hito2.md](docs/probar-hito2.md) (teclado).
 
 ## Cómo está hecho
 
@@ -26,19 +30,20 @@ Paso a paso y lista de pruebas: [docs/probar-hito1.md](docs/probar-hito1.md).
 flowchart LR
     W["Windows<br/>Raw Input + gancho"] --> C["Brinquito.Core<br/>C# puro, TDD"]
     C --> A["Brinquito.Adb"]
-    A == "ADB" ==> G["Agente en Android<br/>mouse virtual UHID"]
-    G --> P["Puntero nativo<br/>de Android"]
+    A == "ADB" ==> G["Agente en Android<br/>mouse y teclado UHID"]
+    G --> P["Puntero y teclado<br/>nativos de Android"]
 ```
 
 - **PC:** C# / .NET 10, WinForms en el área de notificación. El núcleo no depende de Windows ni de ADB.
 - **Celular:** un agente pequeño en Kotlin que la PC copia y ejecuta con los permisos de ADB. Crea un mouse virtual
-  por UHID, así Android dibuja su propio puntero. No hay que instalar ninguna app ni tener root.
+  por UHID, así Android dibuja su propio puntero, y un teclado virtual mientras el mouse está en el celular. No hay
+  que instalar ninguna app ni tener root.
 
 ## Documentación
 
 | Documento | Para qué |
 |-----------|----------|
-| [specs/requirements.md](specs/requirements.md) | Qué tiene que hacer (requisitos del hito 1) |
+| [specs/requirements.md](specs/requirements.md) | Qué tiene que hacer (hito 1 mouse, hito 2 teclado) |
 | [specs/design.md](specs/design.md) | Cómo funciona cada pieza y por qué UHID |
 | [specs/tasks.md](specs/tasks.md) | Plan por fases, con TDD |
 | [docs/arquitectura.md](docs/arquitectura.md) | Capas, puertos y reglas |
@@ -46,6 +51,7 @@ flowchart LR
 | [docs/estrategia-de-pruebas.md](docs/estrategia-de-pruebas.md) | Cómo se prueba cada parte |
 | [docs/prototipo-uhid.md](docs/prototipo-uhid.md) | Prueba rápida del puntero en un celular |
 | [docs/probar-hito1.md](docs/probar-hito1.md) | Probar el hito 1 en la laptop y el celular |
+| [docs/probar-hito2.md](docs/probar-hito2.md) | Probar el teclado (hito 2) |
 | [protocolo/vectores.json](protocolo/vectores.json) | Mensajes del protocolo en bytes, compartidos por las pruebas de C# y Kotlin |
 
 ## Compilar y probar

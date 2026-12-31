@@ -77,6 +77,8 @@ public sealed class ProtocolReader
             TipoMensaje.Mover => new Mover(BinaryPrimitives.ReadInt16LittleEndian(c), BinaryPrimitives.ReadInt16LittleEndian(c[2..])),
             TipoMensaje.Botones => new Botones((MouseButtons)c[0]),
             TipoMensaje.Rueda => new Rueda(unchecked((sbyte)c[0])),
+            TipoMensaje.Teclas => Teclas.Desde(c[0], [.. c[1..7].ToArray().Where(t => t != 0)]),
+            TipoMensaje.Teclado => new Teclado(c[0] != 0),
             TipoMensaje.Latido => new Latido(BinaryPrimitives.ReadUInt64LittleEndian(c)),
             TipoMensaje.Eco => new Eco(BinaryPrimitives.ReadUInt64LittleEndian(c), BinaryPrimitives.ReadUInt64LittleEndian(c[8..])),
             _ => Chau.Instancia,

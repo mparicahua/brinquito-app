@@ -11,6 +11,8 @@ public enum TipoMensaje : byte
     Mover = 0x10,
     Botones = 0x11,
     Rueda = 0x12,
+    Teclas = 0x13,
+    Teclado = 0x14,
     Latido = 0x20,
     Eco = 0x21,
     Chau = 0x7F,
@@ -72,6 +74,39 @@ public sealed record Botones(MouseButtons Mascara) : Mensaje
 public sealed record Rueda(sbyte Pasos) : Mensaje
 {
     public override TipoMensaje Tipo => TipoMensaje.Rueda;
+}
+
+/// <summary>
+/// PC → agente (hito 2): estado completo del teclado (design.md §11): modificadores en bits (bit 0 <c>Ctrl</c>
+/// izquierdo … bit 7 <c>Win</c> derecho) y hasta 6 teclas presionadas, con su código HID de la página 0x07.
+/// Un 0 es un espacio vacío.
+/// </summary>
+public sealed record Teclas(byte Modificadores, byte T1 = 0, byte T2 = 0, byte T3 = 0, byte T4 = 0, byte T5 = 0, byte T6 = 0) : Mensaje
+{
+    /// <summary>Máximo de teclas comunes en un mensaje.</summary>
+    public const int Maximo = 6;
+
+    /// <summary>Ninguna tecla presionada: se manda al salir del Modo dispositivo (RF-12.2).</summary>
+    public static Teclas Vacio { get; } = new(0);
+
+    public override TipoMensaje Tipo => TipoMensaje.Teclas;
+
+    /// <summary>Las teclas comunes presionadas, sin los espacios vacíos.</summary>
+    public IReadOnlyList<byte> Lista => new[] { T1, T2, T3, T4, T5, T6 }.Where(t => t != 0).ToArray();
+
+    /// <summary>Arma el mensaje con las primeras <see cref="Maximo"/> teclas de <paramref name="teclas"/>.</summary>
+    public static Teclas Desde(byte modificadores, IReadOnlyList<byte> teclas)
+    {
+        ArgumentNullException.ThrowIfNull(teclas);
+        byte En(int i) => i < teclas.Count ? teclas[i] : (byte)0;
+        return new Teclas(modificadores, En(0), En(1), En(2), En(3), En(4), En(5));
+    }
+}
+
+/// <summary>PC → agente (hito 2): crear (<c>true</c>) o quitar (<c>false</c>) "Brinquito Teclado" (RF-13).</summary>
+public sealed record Teclado(bool Crear) : Mensaje
+{
+    public override TipoMensaje Tipo => TipoMensaje.Teclado;
 }
 
 /// <summary>Ambos sentidos: latido con la marca de tiempo de la PC en µs (RNF-3).</summary>

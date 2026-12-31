@@ -132,33 +132,33 @@ Portapapeles (hito 3), archivos (hito 4) y varios dispositivos. **Wi-Fi al final
 
 ## Fase 7 — Riesgo primero: el teclado UHID en el POCO
 
-- [ ] **T7.1** Prueba rápida: el prototipo `PruebaUhid` gana un modo `teclado` que crea "Brinquito Teclado", escribe `hola ñ á @` con los códigos HID de un teclado en español y lo quita. Guía en `docs/prototipo-uhid.md`. — **[Claude]** prepara (CI), **[Mharco]** prueba en el POCO: en *Ajustes → Teclado físico* aparece "Brinquito Teclado", se le puede poner *Español (Latinoamérica)* y el texto sale bien en una nota; anotar si sale algún aviso al conectarlo y si la distribución se recuerda la segunda vez. (RF-10, riesgo de §8)
+- [ ] **T7.1** Prueba rápida: el prototipo `PruebaTeclado` (hecho, **[Claude]**) crea "Brinquito Teclado", escribe `hola ñ á @` con los códigos HID de un teclado en español y lo quita. Guía en [docs/probar-hito2.md](../docs/probar-hito2.md) §1. — **[Mharco]** prueba en el POCO: en *Ajustes → Teclado físico* aparece "Brinquito Teclado", se le puede poner *Español (Latinoamérica)* y el texto sale bien en una nota; anotar si sale algún aviso al conectarlo y si la distribución se recuerda la segunda vez. (RF-10, riesgo de §8)
 
 > **Punto de control:** si la distribución no se puede elegir o no se recuerda, se para y se decide con Mharco antes de seguir.
 
 ## Fase 8 — Protocolo versión 2 y agente (TDD)
 
 Pruebas primero:
-- [ ] **T8.1** Vectores nuevos en `protocolo/vectores.json` (versión 2): `TECLAS` vacío, con `Shift` izquierdo y A, con los 8 modificadores y 6 teclas; `TECLADO(1)` y `TECLADO(0)`. Pruebas en C# y Kotlin contra ellos. — **[Claude]** (RF-9)
-- [ ] **T8.2** Pruebas de `HidKeyboardDescriptor` y del `UHID_CREATE2` del teclado (nombre, números de fabricante y producto fijos), y del reporte de 8 bytes. — **[Claude]** (RF-9, RF-10.4)
-- [ ] **T8.3** Pruebas de la sesión del agente: `TECLAS` antes de `TECLADO(1)` se ignora; `TECLADO(0)` y el cierre mandan `UHID_DESTROY` del teclado sin tocar el mouse. — **[Claude]** (RF-13)
+- [x] **T8.1** Vectores nuevos en `protocolo/vectores.json` (versión 2): `TECLAS` vacío, con `Shift` izquierdo y A, con los 8 modificadores y 6 teclas; `TECLADO(1)` y `TECLADO(0)`. Pruebas en C# y Kotlin contra ellos. — **[Claude]** (RF-9)
+- [x] **T8.2** Pruebas de `HidKeyboardDescriptor` y del `UHID_CREATE2` del teclado (nombre, números de fabricante y producto fijos), y del reporte de 8 bytes. — **[Claude]** (RF-9, RF-10.4)
+- [x] **T8.3** Pruebas de la sesión del agente: `TECLAS` antes de `TECLADO(1)` se ignora; si no se puede crear el teclado, la sesión sigue con el mouse; `TECLADO(0)` y el cierre mandan `UHID_DESTROY` del teclado sin tocar el mouse. — **[Claude]** (RF-13)
 
 Código:
-- [ ] **T8.4** Implementar protocolo v2, `HidKeyboardDescriptor` y `UhidKeyboard` hasta verde. — **[Claude]**
+- [x] **T8.4** Implementar protocolo v2, `HidKeyboardDescriptor` y `TecladoUhid` hasta verde. — **[Claude]**
 
 ## Fase 9 — Núcleo y Windows (TDD)
 
 Pruebas primero:
-- [ ] **T9.1** Pruebas de `ScanCodeToHid`: todas las teclas de un teclado en español de laptop (incluida `<` `>`, `ñ`, `´`, `¿`), extendidas (flechas, `Supr`, `Inicio`, `Ctrl` y `Alt` derechos), teclado numérico, `Pausa`; desconocidas dan "sin código". — **[Claude]** (RF-10.1, RF-11.1)
-- [ ] **T9.2** Pruebas de `KeyboardState` y `KeyRouter`: repetición de Windows no cambia el estado; 7 teclas abajo dejan 6; `AltGr` da solo `Alt` derecho; `Ctrl` derecho nunca se manda; multimedia e `Impr Pant` se quedan en la PC; `Win`, `Alt+Tab` y `Alt+F4` van al dispositivo (RF-11.2); `Ctrl`+`Alt` reales vuelven a la PC; "soltar" de una tecla presionada en el otro modo va a quien corresponde. — **[Claude]** (RF-9, RF-10.5, RF-11, RF-12)
-- [ ] **T9.3** Pruebas de `ModeStateMachine`: al entrar, bloquear teclado (y `TECLADO(1)`); al salir por cualquier motivo, primero `TECLAS` vacío, luego liberar. — **[Claude]** (RF-12.2, RF-13)
+- [x] **T9.1** Pruebas de `ScanCodeToHid`: todas las teclas de un teclado en español de laptop (incluida `<` `>`, `ñ`, `´`, `¿`), extendidas (flechas, `Supr`, `Inicio`, `Ctrl` y `Alt` derechos), teclado numérico, `Pausa`; desconocidas dan "sin código". — **[Claude]** (RF-10.1, RF-11.1)
+- [x] **T9.2** Pruebas de `KeyRouter`: repetición de Windows no cambia el estado; 7 teclas abajo dejan 6 (la séptima entra al soltar una); `AltGr` da solo `Alt` derecho; `Ctrl` derecho nunca se manda; multimedia e `Impr Pant` se quedan en la PC; `Win`, `Alt+Tab` y `Alt+F4` van al dispositivo (RF-11.2); `Ctrl`+`Alt` reales vuelven a la PC; "soltar" de una tecla presionada en el otro modo va a quien corresponde. — **[Claude]** (RF-9, RF-10.5, RF-11, RF-12)
+- [x] **T9.3** Pruebas de `ModeStateMachine`: al entrar, bloquear teclado (y `TECLADO(1)`); al salir por cualquier motivo, primero `TECLAS` vacío, luego liberar. — **[Claude]** (RF-12.2, RF-13)
 
 Código:
-- [ ] **T9.4** Implementar todo lo anterior hasta verde, el gancho de teclado que bloquea y `KeyboardLayoutName` en el menú del icono. — Verificación: compila y pasa en CI. **[Claude]** (RF-9.2, RF-10.3)
+- [x] **T9.4** Implementar todo lo anterior hasta verde, el gancho de teclado que bloquea y `DistribucionDeTeclado` en el menú del icono. — Verificación: compila y pasa en CI. **[Claude]** (RF-9.2, RF-10.3)
 
 ## Fase 10 — Prueba en el POCO y documentación
 
-- [ ] **T10.1** `docs/probar-hito2.md` (pasos) y `docs/pruebas-hito2.md` (tabla de resultados). — **[Claude]**
+- [x] **T10.1** `docs/probar-hito2.md` (pasos) y `docs/pruebas-hito2.md` (tabla de resultados). — **[Claude]**
 - [ ] **T10.2** Probar en la laptop con el POCO: escribir un párrafo con tildes, `ñ`, `@`, `¿?`; `Ctrl+C`/`Ctrl+V` dentro del celular; `Enter` en un chat; mantener una letra; `Alt+Tab` y `Win` llegan al celular; nada se escribe en la PC; `Ctrl` derecho vuelve y no queda nada pegado (ni en el celular ni en la PC); desconectar el cable mientras se escribe. — **[Mharco]** (RF-9 a RF-13)
 - [ ] **T10.3** Medir la latencia del teclado con **Ver medición** y anotarla. — **[Mharco]** (RF-9.5)
 - [ ] **T10.4** README: sección de teclado y cómo elegir la distribución en el celular. — **[Claude]**

@@ -7,7 +7,7 @@ namespace Brinquito.Core.Logica;
 /// <summary>
 /// Une las piezas del núcleo (design.md §4): escucha la entrada de la PC, decide con <see cref="EdgeDetector"/>
 /// y <see cref="ModeStateMachine"/> y, en Modo dispositivo, manda el movimiento agrupado con
-/// <see cref="MotionCoalescer"/>, los botones y la rueda.
+/// <see cref="MotionCoalescer"/>, los botones, la rueda y, desde el hito 2, el teclado (<see cref="KeyRouter"/>).
 /// </summary>
 /// <remarks>
 /// Los eventos pueden llegar desde varios hilos (el de Windows y el de la conexión): todo pasa por un candado y
@@ -22,17 +22,22 @@ public sealed class BrinquitoController : IDisposable
     private readonly EdgeDetector _borde;
     private readonly MotionCoalescer _movimiento;
     private readonly ITimer _envioPendiente;
+    private readonly KeyRouter _teclado;
     private IAgentLink? _agente;
     private int _ruedaPendiente;
     private bool _cerrado;
 
-    public BrinquitoController(IInputEvents entrada, ILocalMouse mouse, IDesktopLayout escritorio, TimeProvider tiempo)
+    /// <param name="teclado">
+    /// El mismo <see cref="KeyRouter"/> que usa el adaptador de teclado de Windows; si falta, se crea uno.
+    /// </param>
+    public BrinquitoController(IInputEvents entrada, ILocalMouse mouse, IDesktopLayout escritorio, TimeProvider tiempo, KeyRouter? teclado = null)
     {
         ArgumentNullException.ThrowIfNull(entrada);
         ArgumentNullException.ThrowIfNull(mouse);
         ArgumentNullException.ThrowIfNull(tiempo);
         _entrada = entrada;
         _mouse = mouse;
+        _teclado = teclado ?? new KeyRouter();
         _borde = new EdgeDetector(escritorio, JumpEdge.Right, tiempo);
         _movimiento = new MotionCoalescer(tiempo);
         _envioPendiente = tiempo.CreateTimer(_ => EnviarPendiente(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -40,6 +45,7 @@ public sealed class BrinquitoController : IDisposable
         _entrada.MouseMoved += AlMover;
         _entrada.ButtonsChanged += AlCambiarBotones;
         _entrada.WheelTurned += AlGirarRueda;
+        _entrada.KeysChanged += AlCambiarTeclas;
         _entrada.ReturnKeyPressed += AlPresionarRegreso;
         _entrada.SessionLocked += AlBloquearSesion;
     }
@@ -98,6 +104,9 @@ public sealed class BrinquitoController : IDisposable
         }
     }
 
+    /// <summary>Quién decide adónde va cada tecla; lo comparte con el adaptador de teclado de Windows.</summary>
+    public KeyRouter Teclado => _teclado;
+
     /// <summary>El agente está listo: desde ahora se puede saltar.</summary>
     public void ConectarAgente(IAgentLink agente)
     {
@@ -128,6 +137,7 @@ public sealed class BrinquitoController : IDisposable
         _entrada.MouseMoved -= AlMover;
         _entrada.ButtonsChanged -= AlCambiarBotones;
         _entrada.WheelTurned -= AlGirarRueda;
+        _entrada.KeysChanged -= AlCambiarTeclas;
         _entrada.ReturnKeyPressed -= AlPresionarRegreso;
         _entrada.SessionLocked -= AlBloquearSesion;
         Aplicar(_estados.Detener);
@@ -185,6 +195,18 @@ public sealed class BrinquitoController : IDisposable
                 _agente?.Enviar(new Rueda(parte));
                 _ruedaPendiente -= parte;
             }
+        }
+
+        return [];
+    });
+
+    private void AlCambiarTeclas(Teclas teclas) => Aplicar(() =>
+    {
+        if (_estados.Modo == DeviceMode.OnDevice)
+        {
+            // Lo que se movió antes de la tecla llega antes (por ejemplo, mover y luego Shift+clic).
+            EnviarMovimiento();
+            _agente?.Enviar(teclas);
         }
 
         return [];
@@ -265,8 +287,14 @@ public sealed class BrinquitoController : IDisposable
                 }
 
                 break;
+            case LiberarTeclado:
+                _teclado.Liberar();
+                break;
             case CapturarMouse:
                 _mouse.Capture();
+                break;
+            case CapturarTeclado:
+                _teclado.Capturar();
                 break;
             case MoverPuntero p:
                 _mouse.MoveCursorTo(p.X, p.Y);

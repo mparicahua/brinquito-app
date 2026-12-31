@@ -1,18 +1,20 @@
 using System.Runtime.InteropServices;
+using Brinquito.Core.Modelo;
 
 namespace Brinquito.Windows;
 
 /// <summary>
-/// Ganchos de bajo nivel de mouse y teclado (ADR 0007, ADR 0003). El de mouse solo lee una bandera y descarta los
-/// eventos en Modo dispositivo; nunca espera nada, porque Windows quita un gancho lento. Si Brinquito se cierra o
-/// falla, Windows quita los ganchos solo y el mouse vuelve (RF-7.3).
+/// Ganchos de bajo nivel de mouse y teclado (ADR 0007, ADR 0003, design.md §11). El de mouse solo lee una bandera y
+/// descarta los eventos en Modo dispositivo. El de teclado pregunta a <c>KeyRouter</c> (lógica pura, sin E/S) si la
+/// tecla se descarta. Ninguno espera nada, porque Windows quita un gancho lento. Si Brinquito se cierra o falla,
+/// Windows quita los ganchos solo y el mouse y el teclado vuelven (RF-7.3).
 /// </summary>
 internal static unsafe class LowLevelHooks
 {
     private static volatile bool s_bloquearMouse;
     private static IntPtr s_ganchoMouse;
     private static IntPtr s_ganchoTeclado;
-    private static Action<int, bool>? s_tecla;
+    private static Func<KeyStroke, bool>? s_tecla;
 
     /// <summary>Mientras sea <c>true</c>, el mouse no llega a Windows (RF-3.5).</summary>
     public static bool BloquearMouse
@@ -22,8 +24,8 @@ internal static unsafe class LowLevelHooks
     }
 
     /// <summary>Instala los dos ganchos en el hilo actual, que necesita un bucle de mensajes.</summary>
-    /// <param name="alPresionar">Se llama con la tecla virtual y si se bajó (<c>true</c>) o se soltó.</param>
-    public static void Instalar(Action<int, bool> alPresionar)
+    /// <param name="alPresionar">Se llama con cada tecla; devuelve <c>true</c> si no debe llegar a Windows.</param>
+    public static void Instalar(Func<KeyStroke, bool> alPresionar)
     {
         s_tecla = alPresionar;
         var modulo = Win32.GetModuleHandleW(null);
@@ -80,7 +82,11 @@ internal static unsafe class LowLevelHooks
                 {
                     try
                     {
-                        s_tecla?.Invoke((int)datos->VkCode, baja);
+                        var tecla = new KeyStroke((int)datos->VkCode, (int)datos->ScanCode, (datos->Flags & Win32.LLKHF_EXTENDED) != 0, baja);
+                        if (s_tecla?.Invoke(tecla) == true)
+                        {
+                            return 1;
+                        }
                     }
 #pragma warning disable CA1031 // Una excepción no puede salir de un gancho nativo.
                     catch (Exception)

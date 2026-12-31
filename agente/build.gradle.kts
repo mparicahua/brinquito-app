@@ -49,8 +49,12 @@ kover {
                     "dev.brinquito.agente.Main",
                     "dev.brinquito.agente.uhid.UhidDevice*",
                     "dev.brinquito.agente.servidor.MouseUhid*",
+                    "dev.brinquito.agente.servidor.DispositivoUhid*",
+                    "dev.brinquito.agente.servidor.TecladoUhid*",
                     "dev.brinquito.agente.servidor.SocketLocal*",
                     "dev.brinquito.agente.prototipo.PruebaUhid*",
+                    "dev.brinquito.agente.prototipo.PruebaTeclado",
+                    "dev.brinquito.agente.prototipo.PruebaTeclado\$*",
                 )
             }
         }

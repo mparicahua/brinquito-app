@@ -1,4 +1,5 @@
 using Brinquito.Core.Modelo;
+using Brinquito.Core.Protocolo;
 
 namespace Brinquito.Core.Puertos;
 
@@ -17,6 +18,12 @@ public interface IInputEvents
 
     /// <summary>Pasos de la rueda vertical; positivo hacia arriba, como en Windows (RF-5.3).</summary>
     event Action<int>? WheelTurned;
+
+    /// <summary>
+    /// Cambió el estado del teclado que va al dispositivo (hito 2, RF-9). Lo calcula <c>KeyRouter</c>; solo llega
+    /// mientras el teclado está capturado.
+    /// </summary>
+    event Action<Teclas>? KeysChanged;
 
     /// <summary>Se presionó la tecla de regreso, por defecto <c>Ctrl</c> derecho (RF-6.1, ADR 0003).</summary>
     event Action? ReturnKeyPressed;

@@ -34,6 +34,15 @@ class UhidEventsTest {
     }
 
     @Test
+    fun `create2 del teclado usa el bus USB para que Android lo trate como teclado externo`() {
+        val evento = UhidEvents.create2(HidKeyboardDescriptor.NOMBRE, HidKeyboardDescriptor.bytes(), bus = UhidEvents.BUS_USB)
+
+        val b = le(evento)
+        assertThat(String(evento, 4, HidKeyboardDescriptor.NOMBRE.length, Charsets.UTF_8)).isEqualTo("Brinquito Teclado")
+        assertThat(b.getShort(262).toInt()).isEqualTo(0x03)
+    }
+
+    @Test
     fun `create2 rechaza un nombre que no cabe`() {
         assertThatThrownBy { UhidEvents.create2("x".repeat(128), HidMouseDescriptor.bytes()) }
             .isInstanceOf(IllegalArgumentException::class.java)
