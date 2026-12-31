@@ -29,6 +29,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly CancellationTokenSource _parar = new();
     private readonly Task _conexion;
     private ConnectionSupervisor? _supervisor;
+    private int _cerrado;
     private EstadoDeConexion _ultimo = new(EstadoConexion.SinDispositivo, "Iniciando...");
 
     public TrayApp()
@@ -54,6 +55,13 @@ internal sealed class TrayApp : ApplicationContext
 
     protected override void Dispose(bool disposing)
     {
+        // "Salir" llama a ExitThread, que ya cierra el contexto, y después Program.Main lo vuelve a cerrar con su
+        // using: la segunda vez no hace nada (antes fallaba al cancelar un CancellationTokenSource ya liberado).
+        if (Interlocked.Exchange(ref _cerrado, 1) == 1)
+        {
+            return;
+        }
+
         if (disposing)
         {
             Registro.Escribir("Brinquito se cierra.");
