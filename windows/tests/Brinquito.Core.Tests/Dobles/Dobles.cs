@@ -21,6 +21,8 @@ internal sealed class EntradaFalsa : IInputEvents
 
     public event Action<int>? WheelTurned;
 
+    public event Action<Teclas>? KeysChanged;
+
     public event Action? ReturnKeyPressed;
 
     public event Action? SessionLocked;
@@ -32,6 +34,8 @@ internal sealed class EntradaFalsa : IInputEvents
     public void Botones(MouseButtons b) => ButtonsChanged?.Invoke(b);
 
     public void Rueda(int pasos) => WheelTurned?.Invoke(pasos);
+
+    public void Teclas(Teclas teclas) => KeysChanged?.Invoke(teclas);
 
     public void Regreso() => ReturnKeyPressed?.Invoke();
 

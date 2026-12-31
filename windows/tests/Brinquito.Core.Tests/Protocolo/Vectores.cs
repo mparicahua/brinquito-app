@@ -58,6 +58,8 @@ internal static class Vectores
         "MOVER" => new Mover(c.GetProperty("dx").GetInt16(), c.GetProperty("dy").GetInt16()),
         "BOTONES" => new Botones((MouseButtons)c.GetProperty("mascara").GetByte()),
         "RUEDA" => new Rueda(c.GetProperty("pasos").GetSByte()),
+        "TECLAS" => Teclas.Desde(c.GetProperty("modificadores").GetByte(), [.. c.GetProperty("teclas").EnumerateArray().Select(t => t.GetByte())]),
+        "TECLADO" => new Teclado(c.GetProperty("crear").GetBoolean()),
         "LATIDO" => new Latido(c.GetProperty("marca").GetUInt64()),
         "ECO" => new Eco(c.GetProperty("marca").GetUInt64(), c.GetProperty("escrito").GetUInt64()),
         "CHAU" => Chau.Instancia,

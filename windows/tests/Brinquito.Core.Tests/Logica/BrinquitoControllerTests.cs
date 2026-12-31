@@ -52,8 +52,9 @@ public sealed class BrinquitoControllerTests : IDisposable
 
         Assert.Equal(DeviceMode.OnDevice, _c.Modo);
         Assert.Equal(["capturar"], _mouse.Ordenes);
-        Assert.Equal<Mensaje>([new Mover(1, 0), new Mover(-1, 0)], _agente.Mensajes);
+        Assert.Equal<Mensaje>([new Mover(1, 0), new Mover(-1, 0), new Teclado(true)], _agente.Mensajes);
         Assert.Equal([DeviceMode.Ready, DeviceMode.OnDevice], _modos);
+        Assert.True(_c.Teclado.Capturado);
     }
 
     [Fact]
@@ -135,7 +136,53 @@ public sealed class BrinquitoControllerTests : IDisposable
 
         Assert.Equal(DeviceMode.Ready, _c.Modo);
         Assert.Equal(["liberar", "mover 1919,500"], _mouse.Ordenes);
-        Assert.Equal<Mensaje>([new Botones(MouseButtons.None)], _agente.Mensajes);
+        Assert.Equal<Mensaje>([new Botones(MouseButtons.None), Teclas.Vacio, new Teclado(false)], _agente.Mensajes);
+        Assert.False(_c.Teclado.Capturado);
+    }
+
+    [Fact]
+    public void LasTeclasSeMandanSoloEnElDispositivo() // RF-9.1
+    {
+        _c.ConectarAgente(_agente);
+        _entrada.Teclas(new Teclas(0, 0x04));
+        Assert.Empty(_agente.Mensajes);
+
+        Saltar();
+        _entrada.Teclas(new Teclas(0, 0x04));
+
+        Assert.Equal<Mensaje>([new Teclas(0, 0x04)], _agente.Mensajes);
+    }
+
+    [Fact]
+    public void ElMovimientoPendienteSaleAntesQueLaTecla()
+    {
+        Saltar();
+        _entrada.Mover(1, 0, 0, 0, _tiempo.GetTimestamp());
+        _entrada.Mover(2, 0, 0, 0, _tiempo.GetTimestamp());
+
+        _entrada.Teclas(new Teclas(0b10));
+
+        Assert.IsType<Teclas>(_agente.Mensajes[^1]);
+        Assert.IsType<Mover>(_agente.Mensajes[^2]);
+    }
+
+    [Fact]
+    public void AlPerderElCanalSeLiberaElTeclado() // RF-7.1
+    {
+        Saltar();
+
+        _c.DesconectarAgente();
+
+        Assert.False(_c.Teclado.Capturado);
+    }
+
+    [Fact]
+    public void UsaElKeyRouterQueSeLePasa()
+    {
+        var router = new KeyRouter();
+        using var c = new BrinquitoController(new EntradaFalsa(), new MouseLocalGrabador(), EscritorioFijo.Uno1920x1080, _tiempo, router);
+
+        Assert.Same(router, c.Teclado);
     }
 
     [Fact]

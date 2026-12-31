@@ -35,6 +35,7 @@ internal static unsafe partial class Win32
     // Ganchos.
     public const int WH_KEYBOARD_LL = 13;
     public const int WH_MOUSE_LL = 14;
+    public const uint LLKHF_EXTENDED = 0x01;
     public const uint LLKHF_INJECTED = 0x10;
 
     // Teclas.
@@ -89,6 +90,11 @@ internal static unsafe partial class Win32
         public uint Time;
         public UIntPtr ExtraInfo;
     }
+
+    /// <summary>Identificador de la distribución de teclado activa (KLID), por ejemplo <c>0000080A</c>.</summary>
+    [LibraryImport("user32.dll", EntryPoint = "GetKeyboardLayoutNameW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetKeyboardLayoutName(char* nombre);
 
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

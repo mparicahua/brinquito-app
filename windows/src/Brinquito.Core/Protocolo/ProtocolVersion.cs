@@ -6,5 +6,5 @@ namespace Brinquito.Core.Protocolo;
 /// </summary>
 public static class ProtocolVersion
 {
-    public const ushort Actual = 1;
+    public const ushort Actual = 2;
 }

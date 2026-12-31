@@ -6,7 +6,8 @@ namespace Brinquito.Core.Logica;
 /// <summary>
 /// Estados de design.md §4.2: <see cref="DeviceMode.NoDevice"/>, <see cref="DeviceMode.Ready"/>,
 /// <see cref="DeviceMode.OnDevice"/> y <see cref="DeviceMode.Paused"/>. Cada evento devuelve las órdenes que hay
-/// que ejecutar, en orden. Al salir del Modo dispositivo la primera orden es siempre <see cref="LiberarMouse"/>.
+/// que ejecutar, en orden. Al salir del Modo dispositivo la primera orden es siempre <see cref="LiberarMouse"/> y la
+/// segunda <see cref="LiberarTeclado"/>.
 /// </summary>
 public sealed class ModeStateMachine
 {
@@ -30,7 +31,7 @@ public sealed class ModeStateMachine
     {
         var eraDispositivo = Modo == DeviceMode.OnDevice;
         Modo = DeviceMode.NoDevice;
-        return eraDispositivo ? [new LiberarMouse(), new MoverPuntero(_salida.X, _salida.Y)] : [];
+        return eraDispositivo ? [new LiberarMouse(), new LiberarTeclado(), new MoverPuntero(_salida.X, _salida.Y)] : [];
     }
 
     /// <summary>El empuje en el borde llegó al mínimo (RF-3.1). <paramref name="x"/> e <paramref name="y"/> son el punto de salida.</summary>
@@ -45,7 +46,15 @@ public sealed class ModeStateMachine
         _salida = (x, y);
 
         // Android esconde el puntero de un mouse quieto; un ida y vuelta de 1 lo hace aparecer (design.md §5.3).
-        return [new CapturarMouse(), new EnviarMensaje(new Mover(1, 0)), new EnviarMensaje(new Mover(-1, 0))];
+        // El teclado existe solo en Modo dispositivo (RF-13, ADR 0012).
+        return
+        [
+            new CapturarMouse(),
+            new CapturarTeclado(),
+            new EnviarMensaje(new Mover(1, 0)),
+            new EnviarMensaje(new Mover(-1, 0)),
+            new EnviarMensaje(new Teclado(true)),
+        ];
     }
 
     /// <summary>Se presionó la tecla de regreso (RF-6.1).</summary>
@@ -84,6 +93,16 @@ public sealed class ModeStateMachine
         }
 
         Modo = destino;
-        return [new LiberarMouse(), new MoverPuntero(_salida.X, _salida.Y), new EnviarMensaje(new Botones(MouseButtons.None))];
+        // Primero se devuelven el mouse y el teclado; después se sueltan botones y teclas en el dispositivo y se
+        // quita el teclado (RF-12.2, RF-13).
+        return
+        [
+            new LiberarMouse(),
+            new LiberarTeclado(),
+            new MoverPuntero(_salida.X, _salida.Y),
+            new EnviarMensaje(new Botones(MouseButtons.None)),
+            new EnviarMensaje(Teclas.Vacio),
+            new EnviarMensaje(new Teclado(false)),
+        ];
     }
 }

@@ -37,10 +37,11 @@ internal sealed class TrayApp : ApplicationContext
         Registro.Escribir($"Brinquito {Version()} inicia.");
 
         _icono = new NotifyIcon { Icon = Iconos.SinDispositivo, Text = "Brinquito", Visible = true, ContextMenuStrip = Menu() };
-        _entrada = new WindowsInput(TimeProvider.System);
+        var teclado = new KeyRouter();
+        _entrada = new WindowsInput(TimeProvider.System, teclado);
         _mouse = new WindowsMouse();
         _escritorio = new WindowsDesktop();
-        _controlador = new BrinquitoController(_entrada, _mouse, _escritorio, TimeProvider.System)
+        _controlador = new BrinquitoController(_entrada, _mouse, _escritorio, TimeProvider.System, teclado)
         {
             Borde = _ajustes.Borde,
             Velocidad = _ajustes.Velocidad,
@@ -123,7 +124,7 @@ internal sealed class TrayApp : ApplicationContext
         var modo = _controlador.Modo;
         (_icono.Icon, var resumen) = (modo, _ultimo.Estado) switch
         {
-            (DeviceMode.OnDevice, _) => (Iconos.EnDispositivo, "El mouse está en el celular. Ctrl derecho para volver."),
+            (DeviceMode.OnDevice, _) => (Iconos.EnDispositivo, "El mouse y el teclado están en el celular. Ctrl derecho para volver."),
             (DeviceMode.Paused, _) => (Iconos.Pausado, "Pausado: el mouse no salta al celular."),
             (DeviceMode.Ready, _) => (Iconos.Listo, _ultimo.Mensaje),
             (_, EstadoConexion.Error or EstadoConexion.NoAutorizado or EstadoConexion.AndroidAntiguo) => (Iconos.Error, _ultimo.Mensaje),
@@ -139,6 +140,14 @@ internal sealed class TrayApp : ApplicationContext
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add(_estado);
+        menu.Items.Add(new ToolStripSeparator());
+
+        // RF-10.3: la distribución del celular tiene que ser la misma que la de Windows.
+        var distribucion = new ToolStripMenuItem("Teclado de la PC: " + DistribucionDeTeclado.Actual()) { Enabled = false };
+        var consejo = new ToolStripMenuItem("En el celular elige la misma en Ajustes, Teclado físico") { Enabled = false };
+        menu.Opening += (_, _) => distribucion.Text = "Teclado de la PC: " + DistribucionDeTeclado.Actual();
+        menu.Items.Add(distribucion);
+        menu.Items.Add(consejo);
         menu.Items.Add(new ToolStripSeparator());
 
         var borde = new ToolStripMenuItem("Borde de salto");
