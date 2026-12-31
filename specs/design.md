@@ -2,7 +2,7 @@
 
 > Documento 2 de 3. Responde *cómo* se cumplen los requisitos de [requirements.md](requirements.md).
 > Las tareas para construirlo están en [tasks.md](tasks.md).
-> Estado: borrador v0.4 (2026-12-30): decididos el mecanismo del puntero (UHID) y la vuelta a la PC (tecla de regreso); capas, reglas y decisiones en [docs/arquitectura.md](../docs/arquitectura.md) y [docs/adr/](../docs/adr/). Alcance: primer hito.
+> Estado: v0.5 (2026-12-30): hito 1 programado. Decididos el mecanismo del puntero (UHID) y la vuelta a la PC (tecla de regreso); capas, reglas y decisiones en [docs/arquitectura.md](../docs/arquitectura.md) y [docs/adr/](../docs/adr/). Alcance: primer hito.
 
 ## 1. Decisiones principales
 
@@ -175,11 +175,13 @@ El problema: con un mouse relativo, la PC manda "muévete +5, +3", pero no sabe 
 
 La PC ejecuta, en este orden:
 
-1. `adb push brinquito-agente.jar /data/local/tmp/` (solo si cambió; se compara el hash con un archivo junto al jar).
-2. `adb shell CLASSPATH=/data/local/tmp/brinquito-agente.jar app_process / dev.brinquito.agente.Main <versión>`
-3. `adb forward tcp:0 localabstract:brinquito` (puerto libre elegido por ADB) y conexión TCP a `127.0.0.1:<puerto>`.
+1. `pkill -f 'dev.brinquito.agente.[M]ain'`, por si quedó un agente viejo escuchando en el socket.
+2. `adb push brinquito-agente.jar /data/local/tmp/` solo si cambió: se compara el SHA-256 del jar incluido en la app con `sha256sum` en el dispositivo.
+3. `adb shell CLASSPATH=/data/local/tmp/brinquito-agente.jar app_process / dev.brinquito.agente.Main <versión>`, que queda abierto mientras dure la conexión. El agente escribe `brinquito: escuchando` cuando ya puede aceptar la conexión.
+4. `adb forward tcp:0 localabstract:brinquito` (puerto libre elegido por ADB) y conexión TCP a `127.0.0.1:<puerto>`.
+5. `HOLA` → `LISTO` en menos de 3 s (RF-1.4).
 
-El agente comprueba que la versión que le pasa la PC coincide con la suya; si no, responde un error y se cierra, para que la PC copie el jar correcto.
+El agente comprueba que la versión que le pasa la PC (argumento y `HOLA`) coincide con la suya; si no, responde un error y se cierra, para que la PC copie el jar correcto. En el hito 1, `LISTO` lleva el tamaño de pantalla en 0 (la PC todavía no lo usa; servirá para volver por el borde, §4.4).
 
 ### 5.2 Componentes
 

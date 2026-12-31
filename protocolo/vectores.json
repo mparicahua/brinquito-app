@@ -1,0 +1,26 @@
+{
+  "descripcion": "Mensajes de ejemplo del protocolo de Brinquito (specs/design.md §6) con sus bytes exactos. Los leen las pruebas de C# (Brinquito.Core.Tests) y de Kotlin (agente): los dos lados tienen que escribir y leer los mismos bytes.",
+  "versionProtocolo": 1,
+  "vectores": [
+    { "nombre": "HOLA con la versión 1", "tipo": "HOLA", "campos": { "version": 1 }, "bytes": "01 01 00" },
+    { "nombre": "HOLA con una versión de dos bytes", "tipo": "HOLA", "campos": { "version": 513 }, "bytes": "01 01 02" },
+    { "nombre": "LISTO de Android 15 con pantalla 1220x2712", "tipo": "LISTO", "campos": { "android": 15, "ancho": 1220, "alto": 2712 }, "bytes": "02 0F C4 04 98 0A" },
+    { "nombre": "LISTO sin tamaño de pantalla", "tipo": "LISTO", "campos": { "android": 0, "ancho": 0, "alto": 0 }, "bytes": "02 00 00 00 00 00" },
+    { "nombre": "ERROR por versión distinta", "tipo": "ERROR", "campos": { "codigo": 1 }, "bytes": "03 01" },
+    { "nombre": "ERROR por mensaje desconocido", "tipo": "ERROR", "campos": { "codigo": 2 }, "bytes": "03 02" },
+    { "nombre": "MOVER pequeño con dy negativo", "tipo": "MOVER", "campos": { "dx": 5, "dy": -3 }, "bytes": "10 05 00 FD FF" },
+    { "nombre": "MOVER en los límites de 16 bits", "tipo": "MOVER", "campos": { "dx": -32768, "dy": 32767 }, "bytes": "10 00 80 FF 7F" },
+    { "nombre": "MOVER en cero", "tipo": "MOVER", "campos": { "dx": 0, "dy": 0 }, "bytes": "10 00 00 00 00" },
+    { "nombre": "BOTONES con los tres presionados", "tipo": "BOTONES", "campos": { "mascara": 7 }, "bytes": "11 07" },
+    { "nombre": "BOTONES sueltos", "tipo": "BOTONES", "campos": { "mascara": 0 }, "bytes": "11 00" },
+    { "nombre": "RUEDA en el mínimo", "tipo": "RUEDA", "campos": { "pasos": -128 }, "bytes": "12 80" },
+    { "nombre": "RUEDA tres pasos hacia arriba", "tipo": "RUEDA", "campos": { "pasos": 3 }, "bytes": "12 03" },
+    { "nombre": "LATIDO con una marca de 8 bytes", "tipo": "LATIDO", "campos": { "marca": 1234605616436508552 }, "bytes": "20 88 77 66 55 44 33 22 11" },
+    { "nombre": "ECO con la marca y la hora del agente", "tipo": "ECO", "campos": { "marca": 72623859790382856, "escrito": 1000000 }, "bytes": "21 08 07 06 05 04 03 02 01 40 42 0F 00 00 00 00 00" },
+    { "nombre": "CHAU", "tipo": "CHAU", "campos": {}, "bytes": "7F" }
+  ],
+  "invalidos": [
+    { "nombre": "Tipo desconocido", "bytes": "55" },
+    { "nombre": "Tipo cero", "bytes": "00 01 02" }
+  ]
+}

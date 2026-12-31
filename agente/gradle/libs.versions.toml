@@ -6,12 +6,16 @@ assertj = "3.27.7"
 kover = "0.9.9"
 ktlintGradle = "15.0.1"
 ktlint = "1.8.0"
+orgJson = "20250517"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit5" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+# Solo en las pruebas: leer protocolo/vectores.json (T1.3).
+org-json = { module = "org.json:json", version.ref = "orgJson" }
+junit-jupiter-params = { module = "org.junit.jupiter:junit-jupiter-params" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

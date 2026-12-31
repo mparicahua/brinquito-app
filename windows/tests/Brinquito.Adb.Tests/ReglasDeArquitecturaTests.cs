@@ -31,4 +31,16 @@ public class ReglasDeArquitecturaTests
         var proyectos = AssemblyRules.ProjectReferenceNames(csproj);
         Assert.Equal(["Brinquito.Core.csproj"], proyectos);
     }
+
+    [Fact]
+    public void ElAdaptadorDeWindowsNoUsaCambiosGlobalesDelPuntero() // ADR 0007, RF-7.3
+    {
+        var carpeta = RepoRoot.Combine("windows", "src", "Brinquito.Windows");
+        var codigo = string.Join("\n", Directory.GetFiles(carpeta, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Select(File.ReadAllText));
+
+        Assert.DoesNotContain("SetSystemCursor", codigo, StringComparison.Ordinal);
+        Assert.DoesNotContain("ClipCursor", codigo, StringComparison.Ordinal);
+    }
 }

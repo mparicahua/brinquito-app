@@ -1,23 +1,138 @@
+using System.Runtime.InteropServices;
+
 namespace Brinquito.Windows;
 
 /// <summary>
-/// Constantes de la API de Windows que usará el adaptador (ADR 0007). Las llamadas nativas se añaden
-/// en la Fase 4 (tareas T4.5 y T5.1).
+/// Llamadas y constantes de la API de Windows que usa el adaptador (ADR 0007). Solo lo justo: Raw Input, ganchos
+/// de bajo nivel, posición del puntero y la ventana que lo oculta.
 /// </summary>
-internal static class Win32
+internal static unsafe partial class Win32
 {
-    /// <summary>Mensaje de Raw Input.</summary>
+    // Mensajes.
     public const int WM_INPUT = 0x00FF;
+    public const int WM_SETCURSOR = 0x0020;
+    public const int WM_MOUSEACTIVATE = 0x0021;
+    public const int WM_KEYDOWN = 0x0100;
+    public const int WM_KEYUP = 0x0101;
+    public const int WM_SYSKEYDOWN = 0x0104;
+    public const int WM_SYSKEYUP = 0x0105;
+    public const int MA_NOACTIVATE = 3;
 
-    /// <summary>Recibir Raw Input aunque la ventana no tenga el foco.</summary>
+    // Raw Input.
+    public const uint RID_INPUT = 0x10000003;
+    public const uint RIM_TYPEMOUSE = 0;
     public const int RIDEV_INPUTSINK = 0x00000100;
+    public const ushort MOUSE_MOVE_ABSOLUTE = 0x01;
+    public const ushort MOUSE_VIRTUAL_DESKTOP = 0x02;
+    public const ushort RI_MOUSE_LEFT_BUTTON_DOWN = 0x0001;
+    public const ushort RI_MOUSE_LEFT_BUTTON_UP = 0x0002;
+    public const ushort RI_MOUSE_RIGHT_BUTTON_DOWN = 0x0004;
+    public const ushort RI_MOUSE_RIGHT_BUTTON_UP = 0x0008;
+    public const ushort RI_MOUSE_MIDDLE_BUTTON_DOWN = 0x0010;
+    public const ushort RI_MOUSE_MIDDLE_BUTTON_UP = 0x0020;
+    public const ushort RI_MOUSE_WHEEL = 0x0400;
 
-    /// <summary>Gancho de mouse de bajo nivel.</summary>
-    public const int WH_MOUSE_LL = 14;
-
-    /// <summary>Gancho de teclado de bajo nivel.</summary>
+    // Ganchos.
     public const int WH_KEYBOARD_LL = 13;
+    public const int WH_MOUSE_LL = 14;
+    public const uint LLKHF_INJECTED = 0x10;
 
-    /// <summary>Tecla <c>Ctrl</c> derecho, la tecla de regreso por defecto (ADR 0003).</summary>
+    // Teclas.
+    public const int VK_LCONTROL = 0xA2;
     public const int VK_RCONTROL = 0xA3;
+    public const int VK_LMENU = 0xA4;
+    public const int VK_RMENU = 0xA5;
+
+    // Ventanas.
+    public const int WS_POPUP = unchecked((int)0x80000000);
+    public const int WS_EX_TOPMOST = 0x00000008;
+    public const int WS_EX_TOOLWINDOW = 0x00000080;
+    public const int WS_EX_LAYERED = 0x00080000;
+    public const int WS_EX_NOACTIVATE = 0x08000000;
+    public const uint LWA_ALPHA = 0x2;
+    public const int SW_HIDE = 0;
+    public const int SW_SHOWNOACTIVATE = 4;
+    public const uint SWP_NOACTIVATE = 0x0010;
+    public const uint SWP_SHOWWINDOW = 0x0040;
+    public static readonly IntPtr HWND_TOPMOST = new(-1);
+
+    // Métricas del escritorio virtual (para Raw Input absoluto).
+    public const int SM_XVIRTUALSCREEN = 76;
+    public const int SM_YVIRTUALSCREEN = 77;
+    public const int SM_CXVIRTUALSCREEN = 78;
+    public const int SM_CYVIRTUALSCREEN = 79;
+    public const int SM_CXSCREEN = 0;
+    public const int SM_CYSCREEN = 1;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RAWINPUTDEVICE
+    {
+        public ushort UsagePage;
+        public ushort Usage;
+        public int Flags;
+        public IntPtr Target;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct KBDLLHOOKSTRUCT
+    {
+        public uint VkCode;
+        public uint ScanCode;
+        public uint Flags;
+        public uint Time;
+        public UIntPtr ExtraInfo;
+    }
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool RegisterRawInputDevices(RAWINPUTDEVICE* devices, uint count, uint size);
+
+    [LibraryImport("user32.dll")]
+    public static partial uint GetRawInputData(IntPtr rawInput, uint command, void* data, uint* size, uint headerSize);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    public static partial IntPtr SetWindowsHookExW(int hookId, delegate* unmanaged<int, IntPtr, IntPtr, IntPtr> callback, IntPtr module, uint threadId);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool UnhookWindowsHookEx(IntPtr hook);
+
+    [LibraryImport("user32.dll")]
+    public static partial IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial IntPtr GetModuleHandleW(string? moduleName);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetCursorPos(out POINT point);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetCursorPos(int x, int y);
+
+    [LibraryImport("user32.dll")]
+    public static partial IntPtr SetCursor(IntPtr cursor);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetLayeredWindowAttributes(IntPtr window, uint colorKey, byte alpha, uint flags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ShowWindow(IntPtr window, int command);
+
+    [LibraryImport("user32.dll")]
+    public static partial int GetSystemMetrics(int index);
 }

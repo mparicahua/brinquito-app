@@ -1,0 +1,218 @@
+using Brinquito.Core.Logica;
+using Brinquito.Core.Modelo;
+using Brinquito.Core.Protocolo;
+using Brinquito.Core.Tests.Dobles;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Brinquito.Core.Tests.Logica;
+
+/// <summary>El núcleo completo con dobles: salto, movimiento, botones, rueda y vuelta (RF-3 a RF-7).</summary>
+public sealed class BrinquitoControllerTests : IDisposable
+{
+    private readonly FakeTimeProvider _tiempo = new();
+    private readonly EntradaFalsa _entrada = new();
+    private readonly MouseLocalGrabador _mouse = new();
+    private readonly AgenteGrabador _agente = new();
+    private readonly BrinquitoController _c;
+    private readonly List<DeviceMode> _modos = [];
+
+    public BrinquitoControllerTests()
+    {
+        _c = new BrinquitoController(_entrada, _mouse, EscritorioFijo.Uno1920x1080, _tiempo);
+        _c.ModoCambiado += _modos.Add;
+    }
+
+    public void Dispose() => _c.Dispose();
+
+    private void Empujar(int dx = 40) => _entrada.Mover(dx, 0, 1919, 500, _tiempo.GetTimestamp());
+
+    private void Saltar()
+    {
+        _c.ConectarAgente(_agente);
+        Empujar();
+        _agente.Mensajes.Clear();
+        _mouse.Ordenes.Clear();
+    }
+
+    [Fact]
+    public void SinAgenteEmpujarElBordeNoHaceNada()
+    {
+        Empujar();
+
+        Assert.Equal(DeviceMode.NoDevice, _c.Modo);
+        Assert.Empty(_mouse.Ordenes);
+    }
+
+    [Fact]
+    public void EmpujarElBordeLlevaElMouseAlDispositivo() // RF-3.1, RF-3.4
+    {
+        _c.ConectarAgente(_agente);
+
+        Empujar();
+
+        Assert.Equal(DeviceMode.OnDevice, _c.Modo);
+        Assert.Equal(["capturar"], _mouse.Ordenes);
+        Assert.Equal<Mensaje>([new Mover(1, 0), new Mover(-1, 0)], _agente.Mensajes);
+        Assert.Equal([DeviceMode.Ready, DeviceMode.OnDevice], _modos);
+    }
+
+    [Fact]
+    public void ElMovimientoEnElDispositivoSeMandaYElExtraEsperaLaVentana() // RF-4.1, RF-4.2
+    {
+        Saltar();
+
+        _entrada.Mover(5, 3, 1919, 500, 0);
+        _entrada.Mover(2, 0, 1919, 500, 0);
+        Assert.Equal<Mensaje>([new Mover(5, 3)], _agente.Mensajes);
+
+        _tiempo.Advance(MotionCoalescer.Ventana);
+        Assert.Equal<Mensaje>([new Mover(5, 3), new Mover(2, 0)], _agente.Mensajes);
+    }
+
+    [Fact]
+    public void LaVelocidadMultiplicaElMovimiento() // RF-4.3
+    {
+        _c.Velocidad = 2;
+        Saltar();
+
+        _entrada.Mover(5, -3, 1919, 500, 0);
+
+        Assert.Equal(2, _c.Velocidad);
+        Assert.Equal<Mensaje>([new Mover(10, -6)], _agente.Mensajes);
+    }
+
+    [Fact]
+    public void LosBotonesSeMandanDespuesDelMovimientoPendiente() // RF-5.1
+    {
+        Saltar();
+        _entrada.Mover(1, 0, 1919, 500, 0);
+        _entrada.Mover(4, 0, 1919, 500, 0);
+
+        _entrada.Botones(MouseButtons.Left);
+
+        Assert.Equal<Mensaje>([new Mover(1, 0), new Mover(4, 0), new Botones(MouseButtons.Left)], _agente.Mensajes);
+    }
+
+    [Fact]
+    public void LaRuedaSeMandaYSeParteSiEsGrande() // RF-5.3
+    {
+        Saltar();
+
+        _entrada.Rueda(3);
+        _entrada.Rueda(-200);
+
+        Assert.Equal<Mensaje>([new Rueda(3), new Rueda(-128), new Rueda(-72)], _agente.Mensajes);
+    }
+
+    [Fact]
+    public void EnLaPcLosBotonesYLaRuedaNoSeMandan()
+    {
+        _c.ConectarAgente(_agente);
+
+        _entrada.Botones(MouseButtons.Right);
+        _entrada.Rueda(1);
+
+        Assert.Empty(_agente.Mensajes);
+    }
+
+    [Fact]
+    public void ConUnBotonPresionadoEnLaPcNoSalta() // RF-3.3
+    {
+        _c.ConectarAgente(_agente);
+        _entrada.Botones(MouseButtons.Left);
+
+        Empujar(100);
+
+        Assert.Equal(DeviceMode.Ready, _c.Modo);
+    }
+
+    [Fact]
+    public void CtrlDerechoTraeElMouseDeVuelta() // RF-6
+    {
+        Saltar();
+
+        _entrada.Regreso();
+
+        Assert.Equal(DeviceMode.Ready, _c.Modo);
+        Assert.Equal(["liberar", "mover 1919,500"], _mouse.Ordenes);
+        Assert.Equal<Mensaje>([new Botones(MouseButtons.None)], _agente.Mensajes);
+    }
+
+    [Fact]
+    public void AlVolverNoQuedaMovimientoPendienteNiEmpujeViejo()
+    {
+        Saltar();
+        _entrada.Mover(1, 0, 1919, 500, 0);
+        _entrada.Mover(9, 0, 1919, 500, 0);
+        _entrada.Regreso();
+        _agente.Mensajes.Clear();
+
+        _tiempo.Advance(MotionCoalescer.Ventana);
+        Empujar(20);
+
+        Assert.Empty(_agente.Mensajes);
+        Assert.Equal(DeviceMode.Ready, _c.Modo);
+    }
+
+    [Fact]
+    public void BloquearLaSesionTraeElMouseDeVuelta() // RF-7.4
+    {
+        Saltar();
+
+        _entrada.Bloqueo();
+
+        Assert.Equal("liberar", _mouse.Ordenes[0]);
+    }
+
+    [Fact]
+    public void PerderElAgenteLiberaElMouseAunqueLiberarFalle() // RF-7.1
+    {
+        Saltar();
+        _mouse.Falla = true;
+
+        _c.DesconectarAgente();
+
+        Assert.Equal(DeviceMode.NoDevice, _c.Modo);
+        Assert.Equal(["liberar", "mover 1919,500"], _mouse.Ordenes);
+    }
+
+    [Fact]
+    public void PausarDesactivaElSaltoYReanudarLoActiva()
+    {
+        _c.ConectarAgente(_agente);
+
+        _c.Pausar();
+        Empujar();
+        Assert.Equal(DeviceMode.Paused, _c.Modo);
+
+        _c.Reanudar();
+        Empujar();
+        Assert.Equal(DeviceMode.OnDevice, _c.Modo);
+    }
+
+    [Fact]
+    public void ElBordeSePuedeCambiar() // RF-2.1
+    {
+        _c.Borde = JumpEdge.Left;
+        _c.ConectarAgente(_agente);
+
+        Empujar();
+        Assert.Equal(DeviceMode.Ready, _c.Modo);
+        _entrada.Mover(-40, 0, 0, 500, 0);
+        Assert.Equal(DeviceMode.OnDevice, _c.Modo);
+        Assert.Equal(JumpEdge.Left, _c.Borde);
+    }
+
+    [Fact]
+    public void AlCerrarDevuelveElMouseYDejaDeEscuchar() // RF-7.3
+    {
+        Saltar();
+
+        _c.Dispose();
+        _entrada.Rueda(1);
+        _c.DesconectarAgente();
+
+        Assert.Equal(["liberar", "mover 1919,500"], _mouse.Ordenes);
+        Assert.False(_entrada.TieneSuscriptores);
+    }
+}

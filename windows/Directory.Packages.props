@@ -9,5 +9,7 @@
     <!-- Pruebas: xUnit v3 sobre Microsoft.Testing.Platform, cobertura con coverlet. -->
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
+    <!-- Reloj falso para probar tiempos sin esperar (docs/estrategia-de-pruebas.md §3). -->
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
   </ItemGroup>
 </Project>

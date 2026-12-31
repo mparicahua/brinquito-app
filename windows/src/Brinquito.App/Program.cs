@@ -1,27 +1,24 @@
 namespace Brinquito.App;
 
-/// <summary>
-/// Punto de entrada. Por ahora solo muestra el icono en el área de notificación con "Salir";
-/// en las fases siguientes aquí se crean los adaptadores y se conectan con el núcleo (ADR 0004).
-/// </summary>
+/// <summary>Punto de entrada: una sola instancia, con el icono en el área de notificación (RF-8).</summary>
 internal static class Program
 {
     [STAThread]
     private static void Main()
     {
-        ApplicationConfiguration.Initialize();
-
-        using var menu = new ContextMenuStrip();
-        using var icon = new NotifyIcon
+        using var unica = new Mutex(initiallyOwned: true, @"Local\Brinquito.App", out var primera);
+        if (!primera)
         {
-            Icon = SystemIcons.Application,
-            Text = "Brinquito (en construcción)",
-            ContextMenuStrip = menu,
-            Visible = true,
-        };
-        menu.Items.Add("Salir", image: null, (_, _) => Application.Exit());
+            MessageBox.Show("Brinquito ya está abierto: búscalo en el área de notificación.", "Brinquito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
 
-        Application.Run();
-        icon.Visible = false;
+        ApplicationConfiguration.Initialize();
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => Registro.Escribir("Error: " + e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Registro.Escribir("Error fatal: " + e.ExceptionObject);
+
+        using var app = new TrayApp();
+        Application.Run(app);
     }
 }

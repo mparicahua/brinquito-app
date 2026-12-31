@@ -16,5 +16,18 @@ public static class AgentLaunch
     public const string SocketName = "brinquito";
 
     /// <summary>Versión mínima de Android (RNF-6, ADR 0002).</summary>
-    public const int MinimumAndroidVersion = 10;
+    public const int MinimumAndroidVersion = Brinquito.Core.Modelo.Requisitos.AndroidMinimo;
+
+    /// <summary>Línea que el agente escribe cuando ya escucha en el socket (<c>Main.LINEA_ESCUCHANDO</c>).</summary>
+    public const string ListeningLine = "brinquito: escuchando";
+
+    /// <summary>Comando de <c>adb shell</c> que inicia el agente (design.md §5.1).</summary>
+    public static string StartCommand =>
+        $"CLASSPATH={RemoteJarPath} app_process / {MainClass} {Brinquito.Core.Protocolo.ProtocolVersion.Actual}";
+
+    /// <summary>
+    /// Comando que cierra un agente viejo que haya quedado escuchando. El patrón lleva <c>[M]</c> para que no
+    /// coincida con la línea del propio shell que corre <c>pkill</c>.
+    /// </summary>
+    public const string KillCommand = "pkill -f 'dev.brinquito.agente.[M]ain'";
 }
