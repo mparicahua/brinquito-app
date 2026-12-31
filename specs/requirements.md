@@ -2,7 +2,7 @@
 
 > Documento 1 de 3 de la especificación (Spec Driven Development).
 > Orden de lectura: **requirements.md** → [design.md](design.md) → [tasks.md](tasks.md).
-> Estado: v0.2 (2026-12-31). Alcance: **hito 1** (§4, programado) y **hito 2, teclado** (§8, propuesta). Cualquier cambio de alcance se hace primero aquí.
+> Estado: v0.4 (2026-12-31). Alcance: **hito 1** (§4, programado), **hito 2, teclado** (§8, programado) y **hito 3, portapapeles** (§9, propuesta). Cualquier cambio de alcance se hace primero aquí.
 
 ## 1. Visión
 
@@ -131,7 +131,7 @@ Formato: historia de usuario + criterios de aceptación en **EARS** (*Cuando… 
 Se mencionan para que el diseño no los cierre, pero **no** se diseñan ni se construyen ahora:
 
 - **Teclado** de la PC en el dispositivo: ahora es el hito 2, especificado en §8.
-- **Portapapeles** compartido en ambos sentidos (hito 3).
+- **Portapapeles** compartido en ambos sentidos: ahora es el hito 3, especificado en §9.
 - **Archivos:** arrastrar un archivo de la PC al dispositivo (hito 4).
 - Conexión por **Wi-Fi** (depuración inalámbrica de Android 11+): al final del plan, después de los demás hitos (Mharco, 2026-12-30). Hasta entonces, todo por USB.
 - **Varios dispositivos** a la vez (por ejemplo, el celular a la derecha y la tablet a la izquierda).
@@ -228,3 +228,70 @@ Casos de uso nuevos:
 | HyperOS no deja elegir la distribución de un teclado virtual, o no la recuerda | Las teclas `ñ`, tildes o símbolos salen cambiados | Se prueba primero en el POCO con el prototipo (T7.1) antes de construir la parte de Windows, como se hizo con el mouse. |
 | Una ventana de Windows abierta como administrador está al frente al saltar | El gancho de teclado de un programa normal no ve las teclas que van a esa ventana | Se documenta; se prueba en T9.4. Si molesta, se ve después ejecutar Brinquito como administrador. |
 | Android muestra un aviso cada vez que se conecta el teclado (opción A) | Ruido en cada salto | Se mide en la prueba; si molesta, se cambia a la opción B. |
+
+## 9. Hito 3: portapapeles
+
+> v0.1 del 2026-12-31, propuesta. Hay una decisión que es de Mharco (RF-14, cuándo se sincroniza); la recomendada está marcada y el resto sigue de ella.
+
+**Objetivo del hito:** lo que se copia en la PC se puede pegar en el celular y lo que se copia en el celular se puede pegar en la PC, sin hacer nada más que lo de siempre (`Ctrl+C`, `Ctrl+V`, o copiar con el dedo).
+
+Casos de uso nuevos:
+
+| ID | Caso de uso | Ejemplo |
+|----|-------------|---------|
+| CU-6 | Pasar un texto de la PC al celular | Copiar una dirección, un enlace o un código en la PC, saltar al celular y pegarlo en un chat |
+| CU-7 | Pasar un texto del celular a la PC | Copiar un mensaje o un número de un chat del celular, volver a la PC con `Ctrl` derecho y pegarlo en un documento |
+
+### RF-14 Cuándo se sincroniza — decisión de Mharco
+
+| Opción | Qué ve Mharco | Costo |
+|--------|---------------|-------|
+| **A. Al cruzar** (recomendada) | Al saltar al celular, el celular recibe lo último que se copió en la PC. Al volver a la PC, la PC recibe lo último que se copió en el celular. Mientras el mouse está en un lado, el otro no se entera. | Simple y predecible. Si se copia algo en el celular con el dedo y el mouse nunca va al celular, no llega a la PC hasta el siguiente ir y volver. |
+| B. Siempre, al copiar | Cada vez que se copia algo en un lado, el otro lo recibe en el momento, esté donde esté el mouse. | El agente tiene que escuchar cada cambio del portapapeles del celular (más código, y un objeto de Android hecho a mano, design.md §12.3). Android muestra el aviso "Shell pegó desde tu portapapeles" cada vez que se copia en el celular, aunque no se vaya a pegar en la PC. Las contraseñas copiadas en la PC viajan al celular aunque no se vayan a usar allí. |
+
+Criterios con la opción A:
+
+1. Cuando el sistema pase a Modo dispositivo y el texto del portapapeles de la PC haya cambiado desde la última sincronización, el sistema debe ponerlo en el portapapeles del dispositivo **antes** de que llegue cualquier tecla, para que un `Ctrl+V` inmediato pegue lo nuevo.
+2. Cuando el sistema vuelva a Modo PC por la tecla de regreso, y el texto del portapapeles del dispositivo haya cambiado desde la última sincronización, el sistema debe ponerlo en el portapapeles de Windows.
+3. Si el texto no cambió desde la última sincronización (en cualquiera de los dos lados), el sistema no debe tocar el otro portapapeles. Así no se pisa lo que se copió en la PC con algo viejo del celular, y no se repite el aviso de Android.
+4. Si se vuelve a Modo PC por un fallo (canal perdido, sesión bloqueada), no se espera al portapapeles del dispositivo: primero se devuelve el mouse (RF-7).
+
+### RF-15 Qué se sincroniza — MVP del hito 3
+
+1. Solo **texto** (incluidos emojis, tildes y saltos de línea). De un texto con formato (por ejemplo, copiado de una página web o de Word) se pasa el texto sin formato.
+2. Imágenes, archivos y otros contenidos no se sincronizan: el otro portapapeles se queda como estaba. En Android, una imagen copiada es una referencia a un archivo de una app, no los bytes de la imagen, y servirla desde el agente pide una app instalada (fuera de este hito; los archivos son el hito 4).
+3. Un texto de más de **256 KiB** (en UTF-8) no se sincroniza, y el menú del icono lo dice en una frase. Android tiene un límite de tamaño por llamada al sistema y un texto muy grande lo hace fallar.
+4. Los saltos de línea se convierten: `\r\n` en Windows, `\n` en Android.
+
+### RF-16 Privacidad del portapapeles — MVP del hito 3
+
+1. Si el programa que copió en Windows marcó el contenido como privado (con los formatos de Windows `ExcludeClipboardContentFromMonitorProcessing`, `CanUploadToCloudClipboard` en 0 o `CanIncludeInClipboardHistory` en 0, o con `Clipboard Viewer Ignore`, que usan administradores de contraseñas como KeePass), el sistema no debe mandarlo al dispositivo.
+2. Si el texto copiado en Android viene marcado como sensible (`android.content.extra.IS_SENSITIVE`, Android 13 o más nuevo), el sistema no debe traerlo a la PC.
+3. El registro y la medición nunca guardan el texto del portapapeles; solo el largo y si se mandó o no (RNF-8).
+4. El menú del icono debe tener **Compartir portapapeles** (activado por defecto) para apagarlo del todo, y recordar la elección.
+
+### RF-17 Fallos del portapapeles — MVP del hito 3
+
+1. Si no se puede leer o escribir un portapapeles (otro programa de Windows lo tiene abierto, Android lo rechaza), el mouse y el teclado siguen funcionando y el menú del icono dice qué pasó en una frase; la conexión no se corta.
+2. Si en el POCO, con HyperOS, Android pide un permiso extra para el portapapeles de `Shell`, la guía de prueba debe decir dónde se activa (se averigua en la prueba rápida, T11.1).
+
+### Requisitos no funcionales que cambian
+
+- **RNF-1 (latencia):** el texto puesto en el dispositivo al saltar no puede atrasar el puntero más de 20 ms para un texto de hasta 4 KiB.
+- **RNF-8 (privacidad):** ver RF-16.3.
+- **RNF-9 (pruebas):** la decisión de cuándo mandar, el seguimiento de "lo último sincronizado", los saltos de línea, los límites y los mensajes nuevos se desarrollan con TDD, con la misma cobertura mínima.
+
+### Fuera del hito 3
+
+- Imágenes, archivos y texto con formato (HTML, RTF).
+- Historial del portapapeles.
+- La opción B de RF-14 si se elige la A (queda como mejora posible).
+
+### Riesgos del hito 3
+
+| Riesgo | Impacto | Qué se hace |
+|--------|---------|-------------|
+| HyperOS bloquea el portapapeles para `Shell` o pide un permiso propio | No se puede leer o escribir el portapapeles del POCO | Prueba rápida en el POCO (T11.1) antes de construir la parte de Windows, como con el mouse y el teclado. Si falla, se para y se decide con Mharco. |
+| La forma de llamar al portapapeles cambia entre versiones de Android | Funciona en un equipo y en otro no | El agente elige la llamada según lo que encuentre en el equipo (design.md §12.2); se prueba en el POCO (Android 15) y luego en la tablet. |
+| Android 12 o más nuevo muestra "Shell pegó desde tu portapapeles" al leer | Un aviso en el celular al volver a la PC | Con la opción A solo sale cuando de verdad cambió algo en el celular. Se anota en la prueba si molesta. |
+| Android 13 o más nuevo muestra la vista previa de "copiado" al escribir | Un aviso abajo en el celular al saltar | Solo sale cuando cambió el texto de la PC. Se anota en la prueba. |

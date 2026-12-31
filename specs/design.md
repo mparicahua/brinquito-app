@@ -2,7 +2,7 @@
 
 > Documento 2 de 3. Responde *cómo* se cumplen los requisitos de [requirements.md](requirements.md).
 > Las tareas para construirlo están en [tasks.md](tasks.md).
-> Estado: v0.5 (2026-12-30): hito 1 programado. Decididos el mecanismo del puntero (UHID) y la vuelta a la PC (tecla de regreso); capas, reglas y decisiones en [docs/arquitectura.md](../docs/arquitectura.md) y [docs/adr/](../docs/adr/). Alcance: hito 1 (programado) y, en §11, propuesta del hito 2 (teclado, 2026-12-31).
+> Estado: v0.5 (2026-12-30): hito 1 programado. Decididos el mecanismo del puntero (UHID) y la vuelta a la PC (tecla de regreso); capas, reglas y decisiones en [docs/arquitectura.md](../docs/arquitectura.md) y [docs/adr/](../docs/adr/). Alcance: hito 1 (programado), §11 hito 2 (teclado, programado) y §12, propuesta del hito 3 (portapapeles, 2026-12-31).
 
 ## 1. Decisiones principales
 
@@ -381,3 +381,111 @@ El gancho de bajo nivel puede descartar `Win`, `Alt+Tab`, `Alt+F4`, `Ctrl+Esc` y
 | Unitarias Kotlin | `HidKeyboardDescriptor`, bytes exactos de `UHID_CREATE2` del teclado y del reporte de 8 bytes. |
 | Contrato | Vectores nuevos de `TECLAS` y `TECLADO` en `protocolo/vectores.json` (versión 2). |
 | En los equipos | Lista nueva en `docs/pruebas-hito2.md`: escribir con tildes y `ñ`, `@` con `AltGr`, atajos, repetición, nada llega a la PC, nada queda pegado al volver. |
+
+## 12. Hito 3: portapapeles
+
+Responde a requirements.md §9 (v0.1, propuesta). Este diseño sigue la opción A de RF-14 (sincronizar al cruzar); §12.7 dice qué cambia con la opción B.
+
+### 12.1 Decisiones
+
+| Decisión | Elección | Por qué |
+|----------|----------|---------|
+| Cuándo | **Al cruzar** (RF-14, opción A, recomendada; [ADR 0013](../docs/adr/0013-portapapeles-al-cruzar.md), propuesta) | El usuario solo pega en el lado donde está el mouse, así que basta con pasar el texto en el momento del salto. No hay que escuchar el portapapeles del celular todo el tiempo. |
+| Quién lee el portapapeles de Android | El **agente**, con el servicio del sistema `clipboard` (interfaz interna `IClipboard`) por reflexión, como paquete `com.android.shell` | El agente ya corre como usuario `shell` (uid 2000), y Android deja a `Shell` leer el portapapeles sin tener una ventana al frente, que es lo que Android 10+ exige a las apps normales (hasta donde se sabe, por el permiso `READ_CLIPBOARD_IN_BACKGROUND` que `Shell` tiene para pruebas; se confirma en el POCO en T11.1). Así lo hacen otras herramientas que corren con permisos de ADB (en Android normal sale el aviso "Shell pegó desde tu portapapeles" [9]). No hace falta instalar nada. |
+| Cómo se lee en Windows | `AddClipboardFormatListener` en una ventana solo de mensajes, que recibe `WM_CLIPBOARDUPDATE`; el texto se lee con `CF_UNICODETEXT` en ese momento y se guarda | Leer al copiar (y no al saltar) deja el salto rápido: si otro programa tiene el portapapeles abierto, el salto no espera. |
+| Mensaje | Uno nuevo de **largo variable**, `PORTAPAPELES`, con cabecera fija y el texto en UTF-8 ([ADR 0014](../docs/adr/0014-mensajes-de-largo-variable.md), amplía el 0006) | Un texto no cabe en un mensaje de tamaño fijo. La cabecera dice cuánto mide, así el lector sigue sabiendo dónde termina cada mensaje. |
+| Versión del protocolo | Sube a **3** | Un agente viejo responde `ERROR` por versión y la PC copia el jar nuevo (§5.1). |
+| Solo texto | Sí (RF-15) | Una imagen en Android es una dirección `content://` de una app; para servirla desde la PC haría falta una app con un `ContentProvider`. |
+
+### 12.2 El portapapeles de Android desde el agente
+
+El agente no compila contra `android.jar` ([ADR 0009](../docs/adr/0009-agente-sin-android-jar.md)), así que todo va por reflexión:
+
+1. `android.os.ServiceManager.getService("clipboard")` → el `IBinder` del servicio.
+2. `android.content.IClipboard$Stub.asInterface(binder)` → el objeto con `getPrimaryClip`, `setPrimaryClip` y `getPrimaryClipDescription`.
+3. Los parámetros de esos métodos cambiaron entre versiones (en Android 10 y 11 es `(paquete, usuario)`; después se agregó una etiqueta de atribución y, en Android 14, el número de dispositivo virtual). El agente no tiene una tabla por versión: busca el método por nombre y arma los argumentos **por su tipo**, en orden: el primer `String` es `"com.android.shell"`, los demás `String` van en `null`, el primer `int` es el usuario 0 y el segundo, el dispositivo 0 (`ArgumentosDeIClipboard`, lógica pura con TDD). Si hay varias versiones del método, prueba de la más larga a la más corta.
+4. Escribir: `android.content.ClipData.newPlainText("Brinquito", texto)` y `setPrimaryClip(clip, …)`.
+5. Leer: `getPrimaryClip(…)`; si tiene al menos un elemento, se toma `getItemAt(0).getText()`. Si no hay texto (una imagen, por ejemplo), se responde "sin texto". Si la descripción trae `android.content.extra.IS_SENSITIVE` en verdadero, se responde "sensible" (RF-16.2).
+
+**Lo que hace el agente para no avisar de más:** guarda el texto que él mismo puso y el último que mandó a la PC. Antes de leer, pide `getPrimaryClipDescription` (no muestra aviso) y compara su marca de tiempo (`getTimestamp`, Android 8+) con la de la última vez: si no cambió, contesta "sin cambios" sin llamar a `getPrimaryClip`, que es la llamada que hace salir el aviso de Android 12+.
+
+Esto corre en el mismo hilo que lee el socket: así el texto queda puesto antes de que se procese cualquier `TECLAS` que llegue detrás (RF-14.1). Una llamada al servicio del portapapeles toma unos pocos milisegundos; se mide en T11.1.
+
+**Lo que no se sabe todavía (se prueba en T11.1, en el POCO):** si HyperOS agrega su propio control del portapapeles para `Shell`, y cuánto tarda cada llamada en Android 15.
+
+### 12.3 Componentes nuevos
+
+| Componente | Lado | Responsabilidad | Requisitos |
+|------------|------|-----------------|------------|
+| `ArgumentosDeIClipboard` | Agente | Lógica pura: dada la lista de tipos de parámetros de un método de `IClipboard`, arma los argumentos (§12.2, paso 3). | RF-14 |
+| `PortapapelesAndroid` | Agente (solo en el equipo) | Implementa `Portapapeles` (`leer()`, `escribir(texto)`) con la reflexión de §12.2. Fuera de la cobertura, como `UhidDevice` (ADR 0009). | RF-14, RF-15 |
+| `SincroDelAgente` | Agente | Lógica pura: recuerda lo puesto y lo mandado, decide entre "texto", "sin cambios", "sin texto", "sensible" y "muy grande"; convierte saltos de línea. | RF-14.3, RF-15, RF-16.2 |
+| `Sesion` (cambia) | Agente | `PORTAPAPELES` de la PC → escribir; `PEDIR_PORTAPAPELES` → contestar con `PORTAPAPELES`. Un fallo del portapapeles nunca corta la sesión (RF-17.1). | RF-14, RF-17 |
+| `ClipboardSync` | Core | Lógica pura: guarda el último texto copiado en la PC (con su número de secuencia) y el último sincronizado en cada sentido; al saltar, dice si hay que mandar; al recibir del agente, dice si hay que escribir en Windows. Aplica los límites de RF-15. | RF-14, RF-15 |
+| `ModeStateMachine` (cambia) | Core | Al entrar en Modo dispositivo, la orden `MandarPortapapeles` va **antes** de `TECLADO(1)`. Al salir por la tecla de regreso, después de liberar, la orden `PedirPortapapeles`. Al salir por fallo, no se pide nada. | RF-14.1, RF-14.2, RF-14.4 |
+| `ILocalClipboard` | Core (puerto) | `TextoCambiado` (evento con texto y si es privado), `Escribir(texto)`. | RF-14, RF-16.1 |
+| `WindowsClipboard` | Windows | Ventana solo de mensajes con `AddClipboardFormatListener`; en `WM_CLIPBOARDUPDATE` lee `CF_UNICODETEXT` y mira los formatos de privacidad de RF-16.1; escribe con `OpenClipboard`/`SetClipboardData` en el hilo de la interfaz, con reintentos cortos si otro programa lo tiene abierto. No se dispara a sí mismo: ignora el aviso que causa su propia escritura (compara `GetClipboardSequenceNumber`). | RF-14, RF-16.1, RF-17.1 |
+| `TrayApp` (cambia) | App | Menú **Compartir portapapeles** y la última frase de estado del portapapeles (por ejemplo, "El texto copiado es muy grande para el celular"). | RF-15.3, RF-16.4, RF-17 |
+
+### 12.4 Mensajes nuevos (protocolo v3)
+
+| Tipo | Nombre | Sentido | Carga | Tamaño total |
+|------|--------|---------|-------|--------------|
+| `0x30` | `PORTAPAPELES` | ambos | estado (u8: 0 texto, 1 sin cambios, 2 sin texto, 3 sensible, 4 muy grande, 5 no se pudo) + largo (u32) + texto en UTF-8 (`largo` bytes) | 6 + largo |
+| `0x31` | `PEDIR_PORTAPAPELES` | PC → agente | — | 1 |
+
+Reglas:
+
+- El largo máximo es 262 144 bytes (256 KiB). Un `PORTAPAPELES` con un largo mayor es un error de protocolo: el lector no espera esos bytes.
+- La PC solo manda el estado 0 (texto). El agente contesta cada `PEDIR_PORTAPAPELES` con exactamente un `PORTAPAPELES`, con el estado que corresponda; si no es 0, el largo es 0.
+- Los saltos de línea viajan como `\n`; la PC los convierte a `\r\n` al escribir en Windows.
+
+### 12.5 Flujo
+
+```mermaid
+sequenceDiagram
+    participant W as Windows (portapapeles)
+    participant PC as Brinquito (PC)
+    participant AG as Agente
+    participant A as Android (portapapeles)
+
+    W->>PC: WM_CLIPBOARDUPDATE (el usuario copió)
+    PC->>PC: guarda el texto
+    Note over PC: el mouse empuja el borde
+    PC->>AG: PORTAPAPELES(texto)
+    AG->>A: setPrimaryClip
+    PC->>AG: TECLADO(1)
+    Note over A: Ctrl+V pega lo de la PC
+    Note over A: el usuario copia algo en el celular
+    Note over PC: Ctrl derecho
+    PC->>PC: liberar mouse y teclado
+    PC->>AG: PEDIR_PORTAPAPELES
+    AG->>A: getPrimaryClipDescription (¿cambió?)
+    AG->>A: getPrimaryClip
+    AG-->>PC: PORTAPAPELES(texto)
+    PC->>W: SetClipboardData
+```
+
+### 12.6 Pruebas
+
+| Nivel | Qué se prueba |
+|-------|---------------|
+| Unitarias C# | `ClipboardSync` (mandar solo si cambió, no rebotar lo que vino del celular, límites, privado no se manda, saltos de línea), orden de las órdenes en `ModeStateMachine` (portapapeles antes de `TECLADO(1)`; pedir solo al volver con la tecla), lectura de `PORTAPAPELES` partido en varios trozos y con largo inválido. |
+| Unitarias Kotlin | `ArgumentosDeIClipboard` con las firmas de Android 10, 12 y 14; `SincroDelAgente` (todos los estados); la `Sesion` con un portapapeles falso (un fallo no corta la sesión; `PEDIR` siempre tiene respuesta). |
+| Contrato | Vectores nuevos en `protocolo/vectores.json` (versión 3): texto vacío, con tildes y emoji, sin cambios, sensible, `PEDIR_PORTAPAPELES`, y un largo inválido. |
+| En los equipos | `docs/pruebas-hito3.md`: PC → celular, celular → PC, texto con emoji y saltos de línea, texto grande, contraseña desde un administrador de contraseñas, avisos de Android, desconectar en medio. |
+
+### 12.7 Si se elige la opción B (siempre)
+
+- La PC manda `PORTAPAPELES` en cada `WM_CLIPBOARDUPDATE`, esté donde esté el mouse.
+- El agente se suscribe a los cambios con `addPrimaryClipChangedListener`. Esa llamada pide un objeto `IOnPrimaryClipChangedListener`, que es una clase de Android: hay que agregar al agente una clase "de mentira" solo para compilar (no va en el jar) y heredar de ella. Es un cambio al ADR 0009.
+- El agente manda `PORTAPAPELES` por su cuenta, así que el socket necesita un candado para escribir desde dos hilos.
+- Cada copia en el celular hace salir el aviso de Android 12+.
+
+### Fuentes del hito 3
+
+9. Usuarios de scrcpy en Android normal ven "Shell pasted from your clipboard" al copiar, es decir, `Shell` sí puede leer el portapapeles: <https://discuss.grapheneos.org/d/14510-scrcpy-and-copy-paste>
+10. Cómo Android 10+ limita el portapapeles a la app con foco y al teclado activo: <https://xckevin.github.io/en/blog/android-clipboardmanager-coordinator/>
+11. Avisos del portapapeles en Android 12 y 13: <https://developer.android.com/guide/topics/text/copy-paste>
+12. `AddClipboardFormatListener` y `WM_CLIPBOARDUPDATE` (Win32): <https://learn.microsoft.com/windows/win32/dataxchg/using-the-clipboard>
+13. Formatos para que un contenido no se comparta con otros dispositivos ni quede en el historial (`ExcludeClipboardContentFromMonitorProcessing`, `CanUploadToCloudClipboard`, `CanIncludeInClipboardHistory`): <https://learn.microsoft.com/windows/win32/dataxchg/clipboard-formats>
