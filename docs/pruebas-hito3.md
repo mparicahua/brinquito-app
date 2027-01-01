@@ -17,11 +17,14 @@ Resultado: ✅ pasa, ❌ falla (con nota), ➖ no aplica.
 
 | # | Prueba | Requisito | POCO |
 |---|--------|-----------|------|
-| P8.1 | Copiar en la PC y pegar en el celular al saltar | RF-14.1 | |
+| P8.1 | Copiar en la PC y pegar en el celular al saltar | RF-14.1 | ✅ 2027-01-01 |
 | P8.2 | Texto de varias líneas con tildes y emoji llega igual | RF-15.1, RF-15.4 | |
-| P8.3 | Copiar en el celular y pegar en la PC al volver con `Ctrl` derecho | RF-14.2 | |
+| P8.3 | Copiar en el celular y pegar en la PC al volver con `Ctrl` derecho | RF-14.2 | ✅ 2027-01-01 |
 | P8.4 | Volver sin copiar nada en el celular no cambia el portapapeles de la PC ni muestra avisos | RF-14.3 | |
 | P8.5 | Un texto de más de 256 KB no pasa y el menú lo dice | RF-15.3 | |
 | P8.6 | Una contraseña de un administrador de contraseñas no pasa | RF-16.1 | |
 | P8.7 | Con **Compartir portapapeles** desmarcado no pasa nada | RF-16.4 | |
 | P8.8 | Desconectar el cable con un texto grande devuelve el mouse a la PC | RF-7.1, RF-17.1 | |
+
+Nota del 2027-01-01 (POCO, Android 15): Mharco copió texto en los dos sentidos y salió bien. Copiar archivos en el
+administrador de archivos no pasa nada, como se espera: los archivos son el hito 4.
