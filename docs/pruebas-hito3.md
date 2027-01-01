@@ -28,3 +28,8 @@ Resultado: ✅ pasa, ❌ falla (con nota), ➖ no aplica.
 
 Nota del 2027-01-01 (POCO, Android 15): Mharco copió texto en los dos sentidos y salió bien. Copiar archivos en el
 administrador de archivos no pasa nada, como se espera: los archivos son el hito 4.
+
+Nota del 2027-01-01, texto grande (menos de 256 KB): se copia bien de la PC al celular. Al saltar con ese texto, el
+mouse se traba un momento, y Android muestra su vista previa de "copiado" (la que sale siempre que algo entra al
+portapapeles en Android 13 o más nuevo). La traba es porque el agente pone el texto en el mismo hilo que mueve el
+puntero; el arreglo propuesto está en el PR 10.
