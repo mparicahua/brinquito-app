@@ -1,7 +1,9 @@
 package dev.brinquito.agente.servidor
 
 import dev.brinquito.agente.Contrato
+import dev.brinquito.agente.portapapeles.PortapapelesEnSegundoPlano
 import dev.brinquito.agente.protocolo.CodigoError
+import dev.brinquito.agente.protocolo.EstadoPortapapeles
 import dev.brinquito.agente.protocolo.Mensaje
 import dev.brinquito.agente.uhid.HidKeyboardDescriptor
 import dev.brinquito.agente.uhid.Particion
@@ -15,6 +17,8 @@ import dev.brinquito.agente.uhid.UhidEvents
  * @param android versión mayor de Android, para el `LISTO`.
  * @param teclado "Brinquito Teclado" del hito 2; se crea con `TECLADO(1)` y se quita con `TECLADO(0)` (RF-13).
  *   Sin teclado, esos mensajes se ignoran.
+ * @param portapapeles portapapeles del celular del hito 3 (design.md §12). Sin él, `PEDIR_PORTAPAPELES` se contesta
+ *   "no se pudo".
  */
 class Sesion(
     private val mouse: MouseVirtual,
@@ -23,6 +27,8 @@ class Sesion(
     private val ancho: Int = 0,
     private val alto: Int = 0,
     private val teclado: TecladoVirtual? = null,
+    private val portapapeles: PortapapelesEnSegundoPlano? = null,
+    private val esperaDelPortapapelesMs: Long = ESPERA_DEL_PORTAPAPELES_MS,
 ) {
     private var saludada = false
     private var mouseCreado = false
@@ -55,6 +61,8 @@ class Sesion(
             }
 
             is Mensaje.Teclas -> {
+                // Un Ctrl+V justo al saltar tiene que pegar lo nuevo: la tecla espera a que el texto esté puesto (RF-14.1).
+                portapapeles?.esperar(esperaDelPortapapelesMs)
                 if (tecladoCreado) {
                     teclado?.reporte(HidKeyboardDescriptor.reporte(mensaje.modificadores and 0xFF, mensaje.teclas.take(6)))
                 }
@@ -64,6 +72,16 @@ class Sesion(
             is Mensaje.Teclado -> {
                 if (mensaje.crear) crearTeclado() else quitarTeclado()
                 emptyList()
+            }
+
+            // Se escribe en otro hilo para no frenar el mouse; las teclas esperan a que termine (ver TECLAS).
+            is Mensaje.Portapapeles -> {
+                if (mensaje.estado == EstadoPortapapeles.TEXTO) portapapeles?.escribir(mensaje.texto)
+                emptyList()
+            }
+
+            Mensaje.PedirPortapapeles -> {
+                listOf(portapapeles?.pedir() ?: Mensaje.Portapapeles(EstadoPortapapeles.NO_SE_PUDO, ""))
             }
 
             is Mensaje.Latido -> {
@@ -85,6 +103,7 @@ class Sesion(
     /** Cierra la sesión: suelta los botones y las teclas, y quita el mouse y el teclado. Se puede llamar varias veces. */
     fun terminar() {
         terminada = true
+        portapapeles?.cerrar()
         quitarTeclado()
         if (mouseCreado) {
             mouseCreado = false
@@ -130,5 +149,10 @@ class Sesion(
     private fun fallar(codigo: Int): List<Mensaje> {
         terminar()
         return listOf(Mensaje.Error(codigo))
+    }
+
+    companion object {
+        /** Cuánto espera una tecla a que termine de escribirse el portapapeles (RF-14.1). */
+        const val ESPERA_DEL_PORTAPAPELES_MS = 500L
     }
 }

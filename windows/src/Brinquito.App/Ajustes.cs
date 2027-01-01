@@ -21,6 +21,9 @@ internal sealed class Ajustes
 
     public double Velocidad { get; set; } = 1;
 
+    /// <summary>Compartir el portapapeles con el celular (RF-16.4). Activado por defecto.</summary>
+    public bool CompartirPortapapeles { get; set; } = true;
+
     /// <summary>Ruta de adb.exe o de su carpeta, si el usuario la eligió (RF-1.1).</summary>
     public string? RutaAdb { get; set; }
 

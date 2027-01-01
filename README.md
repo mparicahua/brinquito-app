@@ -8,8 +8,9 @@ Empujas el mouse contra el borde de la pantalla y el puntero "brinca" al celular
 
 > **En construcción.** Hito 1 (listo): el mouse cruza el borde de la pantalla, mueve el puntero del celular con
 > clics y rueda, y vuelve a la PC con `Ctrl` derecho. Hito 2 (en prueba): mientras el mouse está en el celular, lo
-> que escribes en el teclado de la PC sale en el celular. Por ahora solo por USB; el portapapeles y la conexión por
-> Wi-Fi vienen después.
+> que escribes en el teclado de la PC sale en el celular. Hito 3 (en prueba): lo que copias en la PC se pega en el
+> celular al saltar, y lo que copias en el celular se pega en la PC al volver. Por ahora solo por USB; los archivos
+> y la conexión por Wi-Fi vienen después.
 
 ## Probarlo
 
@@ -20,9 +21,12 @@ Empujas el mouse contra el borde de la pantalla y el puntero "brinca" al celular
 4. Cuando el icono se ponga turquesa, empuja el mouse contra el borde derecho. `Ctrl` derecho lo trae de vuelta.
 5. Para escribir en el celular: la primera vez, en el celular elige para **Brinquito Teclado** la misma
    distribución que usa Windows (Ajustes → Teclado físico). El menú del icono te dice cuál es.
+6. El portapapeles pasa solo al cruzar: copia en la PC y salta para pegar en el celular; copia en el celular y
+   vuelve con `Ctrl` derecho para pegar en la PC. Solo texto. Al volver, Android puede avisar "Shell pegó desde tu
+   portapapeles": es Brinquito leyendo lo que copiaste. **Compartir portapapeles** en el menú lo apaga.
 
 Paso a paso y lista de pruebas: [docs/probar-hito1.md](docs/probar-hito1.md) (mouse) y
-[docs/probar-hito2.md](docs/probar-hito2.md) (teclado).
+[docs/probar-hito2.md](docs/probar-hito2.md) (teclado) y [docs/probar-hito3.md](docs/probar-hito3.md) (portapapeles).
 
 ## Cómo está hecho
 
@@ -52,6 +56,7 @@ flowchart LR
 | [docs/prototipo-uhid.md](docs/prototipo-uhid.md) | Prueba rápida del puntero en un celular |
 | [docs/probar-hito1.md](docs/probar-hito1.md) | Probar el hito 1 en la laptop y el celular |
 | [docs/probar-hito2.md](docs/probar-hito2.md) | Probar el teclado (hito 2) |
+| [docs/probar-hito3.md](docs/probar-hito3.md) | Probar el portapapeles (hito 3) |
 | [protocolo/vectores.json](protocolo/vectores.json) | Mensajes del protocolo en bytes, compartidos por las pruebas de C# y Kotlin |
 
 ## Compilar y probar

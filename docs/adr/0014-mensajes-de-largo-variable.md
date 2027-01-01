@@ -1,6 +1,6 @@
 # 0014. Mensajes de largo variable con cabecera fija
 
-- **Estado:** Propuesta (con el hito 3)
+- **Estado:** Aceptada
 - **Fecha:** 2026-12-31
 - **Decide:** Claude
 

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using Brinquito.Core.Modelo;
 
 namespace Brinquito.Core.Protocolo;
@@ -35,7 +36,7 @@ public sealed class ProtocolReader
     }
 
     /// <summary>Saca el siguiente mensaje completo, si lo hay.</summary>
-    /// <exception cref="ProtocolException">El siguiente byte de tipo no existe en el protocolo.</exception>
+    /// <exception cref="ProtocolException">El siguiente byte de tipo no existe en el protocolo, o un texto pasa del máximo.</exception>
     public bool TryLeer([NotNullWhen(true)] out Mensaje? mensaje)
     {
         mensaje = null;
@@ -54,6 +55,22 @@ public sealed class ProtocolReader
         if (_fin - _inicio < tamano)
         {
             return false;
+        }
+
+        if (tipo == (byte)TipoMensaje.Portapapeles)
+        {
+            // Largo variable (ADR 0014): la cabecera dice cuánto texto sigue.
+            var largo = BinaryPrimitives.ReadUInt32LittleEndian(_buffer.AsSpan(_inicio + 2));
+            if (largo > Portapapeles.MaximoBytes)
+            {
+                throw new ProtocolException($"Texto del portapapeles demasiado largo: {largo} bytes");
+            }
+
+            tamano += (int)largo;
+            if (_fin - _inicio < tamano)
+            {
+                return false;
+            }
         }
 
         mensaje = Leer(_buffer.AsSpan(_inicio, tamano));
@@ -79,6 +96,8 @@ public sealed class ProtocolReader
             TipoMensaje.Rueda => new Rueda(unchecked((sbyte)c[0])),
             TipoMensaje.Teclas => Teclas.Desde(c[0], [.. c[1..7].ToArray().Where(t => t != 0)]),
             TipoMensaje.Teclado => new Teclado(c[0] != 0),
+            TipoMensaje.Portapapeles => new Portapapeles((EstadoPortapapeles)c[0], Encoding.UTF8.GetString(m[Portapapeles.Cabecera..])),
+            TipoMensaje.PedirPortapapeles => PedirPortapapeles.Instancia,
             TipoMensaje.Latido => new Latido(BinaryPrimitives.ReadUInt64LittleEndian(c)),
             TipoMensaje.Eco => new Eco(BinaryPrimitives.ReadUInt64LittleEndian(c), BinaryPrimitives.ReadUInt64LittleEndian(c[8..])),
             _ => Chau.Instancia,

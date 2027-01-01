@@ -46,19 +46,28 @@ public sealed class ModeStateMachine
         _salida = (x, y);
 
         // Android esconde el puntero de un mouse quieto; un ida y vuelta de 1 lo hace aparecer (design.md §5.3).
-        // El teclado existe solo en Modo dispositivo (RF-13, ADR 0012).
+        // El teclado existe solo en Modo dispositivo (RF-13, ADR 0012). El portapapeles va antes que el teclado, así
+        // el texto ya está puesto cuando llega la primera tecla (RF-14.1).
         return
         [
             new CapturarMouse(),
             new CapturarTeclado(),
             new EnviarMensaje(new Mover(1, 0)),
             new EnviarMensaje(new Mover(-1, 0)),
+            new MandarPortapapelesAlCelular(),
             new EnviarMensaje(new Teclado(true)),
         ];
     }
 
-    /// <summary>Se presionó la tecla de regreso (RF-6.1).</summary>
-    public IReadOnlyList<Orden> TeclaDeRegreso() => Volver(DeviceMode.Ready);
+    /// <summary>
+    /// Se presionó la tecla de regreso (RF-6.1). Es la única vuelta que trae el portapapeles del celular: al volver
+    /// por un fallo no se espera nada del celular (RF-14.2, RF-14.4).
+    /// </summary>
+    public IReadOnlyList<Orden> TeclaDeRegreso()
+    {
+        var ordenes = Volver(DeviceMode.Ready);
+        return ordenes.Count == 0 ? ordenes : [.. ordenes, new TraerPortapapelesDelCelular()];
+    }
 
     /// <summary>Se bloqueó la sesión o se abrió <c>Ctrl+Alt+Supr</c> (RF-7.4).</summary>
     public IReadOnlyList<Orden> SesionBloqueada() => Volver(DeviceMode.Ready);

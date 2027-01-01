@@ -86,6 +86,37 @@ class ProtocoloTest {
     }
 
     @Test
+    fun `un texto de 256 KiB cabe y uno mas largo no se escribe`() {
+        val maximo = "a".repeat(Tipo.MAXIMO_TEXTO)
+        val lector = LectorProtocolo()
+
+        lector.agregar(EscritorProtocolo.escribir(Mensaje.Portapapeles(EstadoPortapapeles.TEXTO, maximo)))
+
+        assertThat(lector.siguiente()).isEqualTo(Mensaje.Portapapeles(EstadoPortapapeles.TEXTO, maximo))
+        assertThatThrownBy { EscritorProtocolo.escribir(Mensaje.Portapapeles(EstadoPortapapeles.TEXTO, maximo + "b")) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
+    fun `el largo del portapapeles cuenta bytes UTF-8, no letras`() {
+        val bytes = EscritorProtocolo.escribir(Mensaje.Portapapeles(EstadoPortapapeles.TEXTO, "ñ"))
+
+        assertThat(bytes.map { it.toInt() and 0xFF }).containsExactly(0x30, 0, 2, 0, 0, 0, 0xC3, 0xB1)
+    }
+
+    @Test
+    fun `espera el texto completo antes de entregar el portapapeles`() {
+        val bytes = EscritorProtocolo.escribir(Mensaje.Portapapeles(EstadoPortapapeles.TEXTO, "Hola"))
+        val lector = LectorProtocolo()
+
+        lector.agregar(bytes, 0, bytes.size - 1)
+        assertThat(lector.siguiente()).isNull()
+        lector.agregar(bytes, bytes.size - 1, 1)
+
+        assertThat(lector.siguiente()).isEqualTo(Mensaje.Portapapeles(EstadoPortapapeles.TEXTO, "Hola"))
+    }
+
+    @Test
     fun `la version del protocolo es la de los vectores`() {
         assertThat(Contrato.VERSION_PROTOCOLO).isEqualTo(documento.getInt("versionProtocolo"))
     }
@@ -127,6 +158,8 @@ class ProtocoloTest {
                     "ECO" -> Mensaje.Eco(c.getLong("marca"), c.getLong("escrito"))
                     "TECLAS" -> teclas(c)
                     "TECLADO" -> Mensaje.Teclado(c.getBoolean("crear"))
+                    "PORTAPAPELES" -> Mensaje.Portapapeles(c.getInt("estado"), c.getString("texto"))
+                    "PEDIR_PORTAPAPELES" -> Mensaje.PedirPortapapeles
                     "CHAU" -> Mensaje.Chau
                     else -> error("Tipo desconocido en vectores.json: $tipo")
                 }

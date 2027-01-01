@@ -121,6 +121,41 @@ public class ProtocoloTests
     }
 
     [Fact]
+    public void UnTextoDe256KiBCabeYUnoMasLargoNoSeEscribe() // RF-15.3
+    {
+        var maximo = new string('a', Portapapeles.MaximoBytes);
+        var lector = new ProtocolReader();
+
+        lector.Agregar(ProtocolWriter.Escribir(Portapapeles.ConTexto(maximo)));
+
+        Assert.True(lector.TryLeer(out var leido));
+        Assert.Equal(Portapapeles.ConTexto(maximo), leido);
+        Assert.Throws<ArgumentException>(() => ProtocolWriter.Escribir(Portapapeles.ConTexto(maximo + "b")));
+    }
+
+    [Fact]
+    public void ElLargoDelPortapapelesCuentaBytesUtf8() =>
+        Assert.Equal([0x30, 0, 2, 0, 0, 0, 0xC3, 0xB1], ProtocolWriter.Escribir(Portapapeles.ConTexto("ñ")));
+
+    [Fact]
+    public void EsperaElTextoCompletoAntesDeEntregarElPortapapeles()
+    {
+        var bytes = ProtocolWriter.Escribir(Portapapeles.ConTexto("Hola"));
+        var lector = new ProtocolReader();
+
+        lector.Agregar(bytes.AsSpan(0, bytes.Length - 1));
+        Assert.False(lector.TryLeer(out _));
+        lector.Agregar(bytes.AsSpan(bytes.Length - 1));
+
+        Assert.True(lector.TryLeer(out var leido));
+        Assert.Equal(Portapapeles.ConTexto("Hola"), leido);
+    }
+
+    [Fact]
+    public void UnPortapapelesSinTextoLlevaElMotivo() =>
+        Assert.Equal(new Portapapeles(EstadoPortapapeles.Sensible, string.Empty), Portapapeles.Sin(EstadoPortapapeles.Sensible));
+
+    [Fact]
     public void LaExcepcionDeProtocoloTieneLosConstructoresDeSiempre()
     {
         Assert.NotNull(new ProtocolException());

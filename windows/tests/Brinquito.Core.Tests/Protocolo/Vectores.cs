@@ -60,6 +60,8 @@ internal static class Vectores
         "RUEDA" => new Rueda(c.GetProperty("pasos").GetSByte()),
         "TECLAS" => Teclas.Desde(c.GetProperty("modificadores").GetByte(), [.. c.GetProperty("teclas").EnumerateArray().Select(t => t.GetByte())]),
         "TECLADO" => new Teclado(c.GetProperty("crear").GetBoolean()),
+        "PORTAPAPELES" => new Portapapeles((EstadoPortapapeles)c.GetProperty("estado").GetByte(), c.GetProperty("texto").GetString()!),
+        "PEDIR_PORTAPAPELES" => PedirPortapapeles.Instancia,
         "LATIDO" => new Latido(c.GetProperty("marca").GetUInt64()),
         "ECO" => new Eco(c.GetProperty("marca").GetUInt64(), c.GetProperty("escrito").GetUInt64()),
         "CHAU" => Chau.Instancia,

@@ -262,4 +262,97 @@ public sealed class BrinquitoControllerTests : IDisposable
         Assert.Equal(["liberar", "mover 1919,500"], _mouse.Ordenes);
         Assert.False(_entrada.TieneSuscriptores);
     }
+
+    [Fact]
+    public void LoCopiadoEnLaPcLlegaAlCelularAntesDelTeclado() // RF-14.1
+    {
+        var local = new PortapapelesLocalFalso();
+        using var c = new BrinquitoController(_entrada, _mouse, EscritorioFijo.Uno1920x1080, _tiempo, portapapeles: local);
+        c.ConectarAgente(_agente);
+        local.Copiar("Hola\r\nmundo");
+
+        Empujar();
+
+        Assert.Equal<Mensaje>([new Mover(1, 0), new Mover(-1, 0), Portapapeles.ConTexto("Hola\nmundo"), new Teclado(true)], _agente.Mensajes);
+    }
+
+    [Fact]
+    public void AlVolverConLaTeclaPideElPortapapelesYLoEscribeEnWindows() // RF-14.2
+    {
+        var local = new PortapapelesLocalFalso();
+        using var c = new BrinquitoController(_entrada, _mouse, EscritorioFijo.Uno1920x1080, _tiempo, portapapeles: local);
+        c.ConectarAgente(_agente);
+        Empujar();
+        _agente.Mensajes.Clear();
+
+        _entrada.Regreso();
+        c.RecibirPortapapeles(Portapapeles.ConTexto("del celular"));
+
+        Assert.Equal(PedirPortapapeles.Instancia, _agente.Mensajes[^1]);
+        Assert.Equal(["del celular"], local.Escritos);
+    }
+
+    [Fact]
+    public void LoQueVinoDelCelularNoVuelveAlCelularEnElSiguienteSalto()
+    {
+        var local = new PortapapelesLocalFalso();
+        using var c = new BrinquitoController(_entrada, _mouse, EscritorioFijo.Uno1920x1080, _tiempo, portapapeles: local);
+        c.ConectarAgente(_agente);
+        Empujar();
+        _entrada.Regreso();
+        c.RecibirPortapapeles(Portapapeles.ConTexto("del celular"));
+        _agente.Mensajes.Clear();
+
+        Empujar();
+
+        Assert.DoesNotContain(_agente.Mensajes, m => m is Portapapeles);
+    }
+
+    [Fact]
+    public void ConCompartirPortapapelesApagadoNoSeMandaNiSePide() // RF-16.4
+    {
+        var local = new PortapapelesLocalFalso();
+        using var c = new BrinquitoController(_entrada, _mouse, EscritorioFijo.Uno1920x1080, _tiempo, portapapeles: local);
+        c.Portapapeles.Activo = false;
+        c.ConectarAgente(_agente);
+        local.Copiar("Hola");
+
+        Empujar();
+        _entrada.Regreso();
+
+        Assert.DoesNotContain(_agente.Mensajes, m => m is Portapapeles or PedirPortapapeles);
+    }
+
+    [Fact]
+    public void SinPortapapelesLocalNoSePideNada()
+    {
+        Saltar();
+
+        _entrada.Regreso();
+        _c.RecibirPortapapeles(Portapapeles.ConTexto("x"));
+
+        Assert.DoesNotContain(_agente.Mensajes, m => m is PedirPortapapeles);
+    }
+
+    [Fact]
+    public void SiWindowsNoDejaEscribirSeAvisaYNoSeRompeNada() // RF-17.1
+    {
+        var local = new PortapapelesLocalFalso { FallaAlEscribir = true };
+        using var c = new BrinquitoController(_entrada, _mouse, EscritorioFijo.Uno1920x1080, _tiempo, portapapeles: local);
+
+        c.RecibirPortapapeles(Portapapeles.ConTexto("x"));
+
+        Assert.NotNull(c.Portapapeles.Aviso);
+    }
+
+    [Fact]
+    public void AlCerrarDejaDeEscucharElPortapapeles()
+    {
+        var local = new PortapapelesLocalFalso();
+        var c = new BrinquitoController(_entrada, _mouse, EscritorioFijo.Uno1920x1080, _tiempo, portapapeles: local);
+
+        c.Dispose();
+
+        Assert.False(local.TieneSuscriptores);
+    }
 }

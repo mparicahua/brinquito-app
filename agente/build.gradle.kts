@@ -40,7 +40,7 @@ tasks.test {
 
 // Cobertura mínima de la lógica del agente: 80 % de líneas (RNF-9).
 // Se excluye solo el código que necesita un Android de verdad (/dev/uhid, el socket local y los main);
-// eso se prueba en los equipos con docs/prototipo-uhid.md y docs/pruebas-hito1.md.
+// eso se prueba en los equipos con docs/prototipo-uhid.md, docs/pruebas-hito1.md y docs/probar-hito3.md.
 kover {
     reports {
         filters {
@@ -55,6 +55,9 @@ kover {
                     "dev.brinquito.agente.prototipo.PruebaUhid*",
                     "dev.brinquito.agente.prototipo.PruebaTeclado",
                     "dev.brinquito.agente.prototipo.PruebaTeclado\$*",
+                    "dev.brinquito.agente.prototipo.PruebaPortapapeles",
+                    "dev.brinquito.agente.prototipo.PruebaPortapapeles\$*",
+                    "dev.brinquito.agente.portapapeles.PortapapelesAndroid*",
                 )
             }
         }

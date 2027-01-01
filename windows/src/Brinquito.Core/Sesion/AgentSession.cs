@@ -35,6 +35,9 @@ public sealed class AgentSession : IAgentLink
         Latido = new Heartbeat(tiempo);
     }
 
+    /// <summary>El agente mandó su portapapeles (hito 3). Se avisa en el hilo de lectura; no debe bloquear.</summary>
+    public event Action<Portapapeles>? PortapapelesRecibido;
+
     /// <summary>Lo que contestó el agente al saludo.</summary>
     public Listo? Listo { get; private set; }
 
@@ -169,6 +172,9 @@ public sealed class AgentSession : IAgentLink
                     {
                         case Eco eco:
                             Latido.RecibirEco(eco);
+                            break;
+                        case Portapapeles portapapeles:
+                            PortapapelesRecibido?.Invoke(portapapeles);
                             break;
                         case ErrorAgente error:
                             return AgentException.Describir(error.Codigo);

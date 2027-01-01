@@ -22,3 +22,9 @@ public sealed record CapturarTeclado : Orden;
 
 /// <summary>Devolver el teclado a Windows (RF-12).</summary>
 public sealed record LiberarTeclado : Orden;
+
+/// <summary>Mandar al celular lo copiado en la PC, si cambió (RF-14.1). Va antes de crear el teclado.</summary>
+public sealed record MandarPortapapelesAlCelular : Orden;
+
+/// <summary>Pedir al celular lo que se copió allí (RF-14.2). Solo al volver con la tecla de regreso.</summary>
+public sealed record TraerPortapapelesDelCelular : Orden;

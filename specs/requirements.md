@@ -2,7 +2,7 @@
 
 > Documento 1 de 3 de la especificación (Spec Driven Development).
 > Orden de lectura: **requirements.md** → [design.md](design.md) → [tasks.md](tasks.md).
-> Estado: v0.4 (2026-12-31). Alcance: **hito 1** (§4, programado), **hito 2, teclado** (§8, programado) y **hito 3, portapapeles** (§9, propuesta). Cualquier cambio de alcance se hace primero aquí.
+> Estado: v0.5 (2027-01-01). Alcance: **hito 1** (§4, programado), **hito 2, teclado** (§8, programado) y **hito 3, portapapeles** (§9, decidido). Cualquier cambio de alcance se hace primero aquí.
 
 ## 1. Visión
 
@@ -231,7 +231,7 @@ Casos de uso nuevos:
 
 ## 9. Hito 3: portapapeles
 
-> v0.1 del 2026-12-31, propuesta. Hay una decisión que es de Mharco (RF-14, cuándo se sincroniza); la recomendada está marcada y el resto sigue de ella.
+> v0.2 del 2027-01-01. Mharco eligió la opción A de RF-14 (al cruzar) el 2027-01-01; el resto sigue de ella.
 
 **Objetivo del hito:** lo que se copia en la PC se puede pegar en el celular y lo que se copia en el celular se puede pegar en la PC, sin hacer nada más que lo de siempre (`Ctrl+C`, `Ctrl+V`, o copiar con el dedo).
 
@@ -242,11 +242,13 @@ Casos de uso nuevos:
 | CU-6 | Pasar un texto de la PC al celular | Copiar una dirección, un enlace o un código en la PC, saltar al celular y pegarlo en un chat |
 | CU-7 | Pasar un texto del celular a la PC | Copiar un mensaje o un número de un chat del celular, volver a la PC con `Ctrl` derecho y pegarlo en un documento |
 
-### RF-14 Cuándo se sincroniza — decisión de Mharco
+### RF-14 Cuándo se sincroniza — MVP del hito 3
+
+**Decidido (Mharco, 2027-01-01): opción A, al cruzar.**
 
 | Opción | Qué ve Mharco | Costo |
 |--------|---------------|-------|
-| **A. Al cruzar** (recomendada) | Al saltar al celular, el celular recibe lo último que se copió en la PC. Al volver a la PC, la PC recibe lo último que se copió en el celular. Mientras el mouse está en un lado, el otro no se entera. | Simple y predecible. Si se copia algo en el celular con el dedo y el mouse nunca va al celular, no llega a la PC hasta el siguiente ir y volver. |
+| **A. Al cruzar** ✅ (elegida) | Al saltar al celular, el celular recibe lo último que se copió en la PC. Al volver a la PC, la PC recibe lo último que se copió en el celular. Mientras el mouse está en un lado, el otro no se entera. | Simple y predecible. Si se copia algo en el celular con el dedo y el mouse nunca va al celular, no llega a la PC hasta el siguiente ir y volver. |
 | B. Siempre, al copiar | Cada vez que se copia algo en un lado, el otro lo recibe en el momento, esté donde esté el mouse. | El agente tiene que escuchar cada cambio del portapapeles del celular (más código, y un objeto de Android hecho a mano, design.md §12.3). Android muestra el aviso "Shell pegó desde tu portapapeles" cada vez que se copia en el celular, aunque no se vaya a pegar en la PC. Las contraseñas copiadas en la PC viajan al celular aunque no se vayan a usar allí. |
 
 Criterios con la opción A:

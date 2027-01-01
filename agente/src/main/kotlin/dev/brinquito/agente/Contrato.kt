@@ -15,5 +15,5 @@ object Contrato {
     const val ANDROID_MINIMO = 10
 
     /** Versión del protocolo de design.md §6. Cambia cuando cambia algún mensaje. */
-    const val VERSION_PROTOCOLO = 2
+    const val VERSION_PROTOCOLO = 3
 }
