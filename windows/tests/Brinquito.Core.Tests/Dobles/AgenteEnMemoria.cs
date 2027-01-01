@@ -102,12 +102,29 @@ internal sealed class DispositivosFalsos : IDeviceManager
 
     public int Arranques { get; private set; }
 
-    public Task<IReadOnlyList<DeviceInfo>> ListDevicesAsync(CancellationToken cancellationToken) =>
-        FallaAlListar is { } e ? Task.FromException<IReadOnlyList<DeviceInfo>>(e) : Task.FromResult<IReadOnlyList<DeviceInfo>>([.. Lista]);
+    public List<string> Iniciados { get; } = [];
+
+    public Task<IReadOnlyList<DeviceInfo>> ListDevicesAsync(CancellationToken cancellationToken)
+    {
+        if (FallaAlListar is { } e)
+        {
+            return Task.FromException<IReadOnlyList<DeviceInfo>>(e);
+        }
+
+        lock (Lista)
+        {
+            return Task.FromResult<IReadOnlyList<DeviceInfo>>([.. Lista]);
+        }
+    }
 
     public Task<IDeviceChannel> StartAgentAsync(string serial, CancellationToken cancellationToken)
     {
         Arranques++;
+        lock (Iniciados)
+        {
+            Iniciados.Add(serial);
+        }
+
         return Task.FromResult<IDeviceChannel>(Agentes.Count > 0 ? Agentes.Dequeue() : new AgenteEnMemoria());
     }
 }

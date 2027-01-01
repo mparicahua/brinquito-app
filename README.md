@@ -24,9 +24,13 @@ Empujas el mouse contra el borde de la pantalla y el puntero "brinca" al celular
 6. El portapapeles pasa solo al cruzar: copia en la PC y salta para pegar en el celular; copia en el celular y
    vuelve con `Ctrl` derecho para pegar en la PC. Solo texto. Al volver, Android puede avisar "Shell pegó desde tu
    portapapeles": es Brinquito leyendo lo que copiaste. **Compartir portapapeles** en el menú lo apaga.
+7. Con varios equipos enchufados (el celular y la tablet), elige en cuál trabajas en **Equipos**, en el menú del
+   icono; Brinquito recuerda el último. En **Compartir localhost** anota puertos de la PC (por ejemplo, 5500 de Live
+   Server) y ábrelos en el Chrome de tus equipos como `http://localhost:5500`.
 
 Paso a paso y lista de pruebas: [docs/probar-hito1.md](docs/probar-hito1.md) (mouse) y
-[docs/probar-hito2.md](docs/probar-hito2.md) (teclado) y [docs/probar-hito3.md](docs/probar-hito3.md) (portapapeles).
+[docs/probar-hito2.md](docs/probar-hito2.md) (teclado), [docs/probar-hito3.md](docs/probar-hito3.md) (portapapeles) y
+[docs/probar-hito-equipos.md](docs/probar-hito-equipos.md) (equipos y localhost).
 
 ## Cómo está hecho
 
@@ -50,7 +54,7 @@ flowchart LR
 | [specs/requirements.md](specs/requirements.md) | Qué tiene que hacer (hito 1 mouse, hito 2 teclado) |
 | [specs/design.md](specs/design.md) | Cómo funciona cada pieza y por qué UHID |
 | [specs/tasks.md](specs/tasks.md) | Plan por fases, con TDD |
-| [specs/hito-equipos.md](specs/hito-equipos.md) | Hito E (propuesta): elegir el equipo y compartir localhost, antes de los archivos |
+| [specs/hito-equipos.md](specs/hito-equipos.md) | Hito E: elegir el equipo y compartir localhost, antes de los archivos |
 | [specs/hito4-archivos.md](specs/hito4-archivos.md) | Hito 4: pasar archivos de la PC al celular |
 | [docs/arquitectura.md](docs/arquitectura.md) | Capas, puertos y reglas |
 | [docs/adr/](docs/adr/) | Registro de decisiones |
@@ -59,6 +63,7 @@ flowchart LR
 | [docs/probar-hito1.md](docs/probar-hito1.md) | Probar el hito 1 en la laptop y el celular |
 | [docs/probar-hito2.md](docs/probar-hito2.md) | Probar el teclado (hito 2) |
 | [docs/probar-hito3.md](docs/probar-hito3.md) | Probar el portapapeles (hito 3) |
+| [docs/probar-hito-equipos.md](docs/probar-hito-equipos.md) | Probar los equipos y compartir localhost (hito E) |
 | [protocolo/vectores.json](protocolo/vectores.json) | Mensajes del protocolo en bytes, compartidos por las pruebas de C# y Kotlin |
 
 ## Compilar y probar

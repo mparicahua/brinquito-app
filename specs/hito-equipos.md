@@ -1,7 +1,7 @@
 # Brinquito App — Hito E: elegir equipo y compartir localhost (propuesta)
 
 > Estado: **v0.2 (2027-01-01)**. Va **antes** del hito 4 (archivos). Mharco eligió el 2027-01-01 "el 1 ahora, el 2 luego": en este hito hay **un equipo activo a la vez**, elegido desde el menú del icono; tener dos equipos en uso al mismo tiempo (cada uno en su borde) queda para un hito posterior (§1.9).
-> Mharco tomó las dos decisiones de §1.8 el 2027-01-01 ("las dos como sugieres"). Falta la prueba rápida a mano (fase E0) antes de programar con TDD en otro PR.
+> Mharco tomó las dos decisiones de §1.8 el 2027-01-01 ("las dos como sugieres"). Fases E1 y E2 programadas con TDD (2027-01-01); la prueba con los equipos (E0 y E3) está en [docs/probar-hito-equipos.md](../docs/probar-hito-equipos.md).
 > **Por qué "hito E" y no "hito 4":** el hito 4 (archivos) ya está especificado en [hito4-archivos.md](hito4-archivos.md), con su guía [docs/probar-hito4.md](../docs/probar-hito4.md) y sus identificadores `RF-A…`. Para no renumerar nada de eso, este hito usa la letra **E** (de *equipos*): requisitos `RF-E1…`, fases `E0…E3`, tareas `TE0.1…`. El orden de construcción es: hitos 1 a 3 (listos) → **hito E** → hito 4 (archivos) → dos equipos a la vez → Wi-Fi.
 
 **Objetivo del hito:** con el POCO y la tablet conectados por USB al mismo tiempo, elegir desde el menú del icono en cuál trabaja el mouse y el teclado, ver cuál está activo y cuáles están conectados, y abrir en los equipos una página que corre en la PC (`http://localhost:5500`) sin escribir comandos de `adb`.
@@ -214,22 +214,22 @@ Mismo método que los hitos anteriores: riesgo primero, pruebas antes que el có
 ### Fase E1 — Núcleo (TDD)
 
 Pruebas primero:
-- [ ] **TE1.1** `EquipoElegido`: recordado conectado; recordado ausente con otro compatible (se usa el otro y no cambia el recordado); sin recordado con varios (el primero que se conectó y el aviso una sola vez); no autorizado y Android viejo no se eligen; la sesión actual no se corta cuando vuelve el recordado; lista vacía. — **[Claude]** (RF-E2)
-- [ ] **TE1.2** `PuertosCompartidos`: crear lo que falta; no duplicar lo que ya está igual; conflicto cuando el puerto apunta a otro lado; quitar solo lo propio; todos los equipos autorizados son destino (pregunta 1); validación de números (0, 65536, texto); estado por puerto para el menú. — **[Claude]** (RF-E4)
-- [ ] **TE1.3** `ConnectionSupervisor` con dobles: `CambiarEquipo` libera el mouse y conecta el nuevo sin esperar; publica la lista sin offline; aplica el borde del equipo; el salto no va a ninguno mientras conecta. — **[Claude]** (RF-E1, RF-E2, RF-E3)
-- [ ] **TE1.4** `CompartirLocalhost` con un doble de `IPortForwarding`: repone tras "reconexión"; un error en un equipo no para a los demás; al cerrar quita lo propio. — **[Claude]** (RF-E4.4, RF-E4.6, RF-E4.8)
+- [x] **TE1.1** `EquipoElegido`: recordado conectado; recordado ausente con otro compatible (se usa el otro y no cambia el recordado); sin recordado con varios (el primero que se conectó y el aviso una sola vez); no autorizado y Android viejo no se eligen; la sesión actual no se corta cuando vuelve el recordado; lista vacía. — **[Claude]** (RF-E2)
+- [x] **TE1.2** `PuertosCompartidos`: crear lo que falta; no duplicar lo que ya está igual; conflicto cuando el puerto apunta a otro lado; quitar solo lo propio; todos los equipos autorizados son destino (pregunta 1); validación de números (0, 65536, texto); estado por puerto para el menú. — **[Claude]** (RF-E4)
+- [x] **TE1.3** `ConnectionSupervisor` con dobles: `CambiarEquipo` libera el mouse y conecta el nuevo sin esperar; publica la lista sin offline; aplica el borde del equipo; el salto no va a ninguno mientras conecta. — **[Claude]** (RF-E1, RF-E2, RF-E3)
+- [x] **TE1.4** `CompartirLocalhost` con un doble de `IPortForwarding`: repone tras "reconexión"; un error en un equipo no para a los demás; al cerrar quita lo propio. — **[Claude]** (RF-E4.4, RF-E4.6, RF-E4.8)
 
 Código:
-- [ ] **TE1.5** Implementar hasta verde. — **[Claude]**
+- [x] **TE1.5** Implementar hasta verde. — **[Claude]**
 
 ### Fase E2 — ADB y Windows
 
-- [ ] **TE2.1** `AdbDeviceManager`: filtrar offline, nombre legible (orden de §2.4 según TE0.1), `IPortForwarding` con AdvancedSharpAdbClient. Prueba de contrato con un servidor ADB falso donde se pueda. — **[Claude]**
-- [ ] **TE2.2** `Ajustes` con los campos nuevos y lectura de un archivo viejo (prueba). — **[Claude]** (RF-E2.3, RF-E3, RF-E4.9)
-- [ ] **TE2.3** `TrayApp`: submenús **Equipos** y **Compartir localhost**, **Agregar puerto…**, **Quitar puerto**, línea de estado con "y N equipos más", borde con nombre del equipo, quitar los `reverse` propios al salir. — Verificación: compila y pasa en CI. **[Claude]**
+- [x] **TE2.1** `AdbDeviceManager`: filtrar offline, nombre legible (orden de §2.4 según TE0.1), `IPortForwarding` con AdvancedSharpAdbClient. Prueba de contrato con un servidor ADB falso donde se pueda. — **[Claude]**
+- [x] **TE2.2** `Ajustes` con los campos nuevos; un archivo viejo se sigue leyendo porque los campos nuevos tienen valor por defecto (no hay proyecto de pruebas para `Brinquito.App`; se revisa en TE3.1, E3). — **[Claude]** (RF-E2.3, RF-E3, RF-E4.9)
+- [x] **TE2.3** `TrayApp`: submenús **Equipos** y **Compartir localhost**, **Agregar puerto…**, **Quitar puerto**, línea de estado con "y N equipos más", borde con nombre del equipo, quitar los `reverse` propios al salir. — Verificación: compila y pasa en CI. **[Claude]**
 
 ### Fase E3 — Prueba con el POCO y la tablet, y documentación
 
-- [ ] **TE3.1** Guía `docs/probar-hito-equipos.md`: cambiar de equipo, recordar tras reiniciar Brinquito, borde por equipo, compartir 5500 en los dos, desenchufar y volver a enchufar, conflicto con un `reverse` hecho a mano a otro puerto, salir. — **[Claude]** la escribe, **[Mharco]** la sigue.
+- [x] **TE3.1** Guía `docs/probar-hito-equipos.md`: cambiar de equipo, recordar tras reiniciar Brinquito, borde por equipo, compartir 5500 en los dos, desenchufar y volver a enchufar, conflicto con un `reverse` hecho a mano a otro puerto, salir. — **[Claude]** la escribe, **[Mharco]** la sigue.
 - [ ] **TE3.2** **Ver medición** con los dos equipos conectados y tres puertos compartidos (RNF-E5) y tiempo del primer cambio a la tablet (R-E3). — **[Mharco]**
-- [ ] **TE3.3** README: sección "Varios equipos y localhost". — **[Claude]**
+- [x] **TE3.3** README: sección "Varios equipos y localhost". — **[Claude]**
