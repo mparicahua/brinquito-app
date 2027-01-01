@@ -2,10 +2,12 @@ package dev.brinquito.agente.protocolo
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.charset.StandardCharsets
 
-/** Convierte mensajes en bytes (little-endian, tamaño fijo por tipo; design.md §6). */
+/** Convierte mensajes en bytes (little-endian, tamaño fijo por tipo salvo `PORTAPAPELES`; design.md §6 y §12.4). */
 object EscritorProtocolo {
     fun escribir(mensaje: Mensaje): ByteArray {
+        if (mensaje is Mensaje.Portapapeles) return escribirPortapapeles(mensaje)
         val tipo =
             when (mensaje) {
                 is Mensaje.Hola -> Tipo.HOLA
@@ -16,6 +18,8 @@ object EscritorProtocolo {
                 is Mensaje.Rueda -> Tipo.RUEDA
                 is Mensaje.Teclas -> Tipo.TECLAS
                 is Mensaje.Teclado -> Tipo.TECLADO
+                is Mensaje.Portapapeles -> Tipo.PORTAPAPELES
+                Mensaje.PedirPortapapeles -> Tipo.PEDIR_PORTAPAPELES
                 is Mensaje.Latido -> Tipo.LATIDO
                 is Mensaje.Eco -> Tipo.ECO
                 Mensaje.Chau -> Tipo.CHAU
@@ -32,10 +36,25 @@ object EscritorProtocolo {
             is Mensaje.Rueda -> b.put(mensaje.pasos.toByte())
             is Mensaje.Teclas -> escribirTeclas(b, mensaje)
             is Mensaje.Teclado -> b.put(if (mensaje.crear) 1 else 0)
+            is Mensaje.Portapapeles, Mensaje.PedirPortapapeles -> Unit
             is Mensaje.Latido -> b.putLong(mensaje.marca)
             is Mensaje.Eco -> b.putLong(mensaje.marca).putLong(mensaje.escrito)
             Mensaje.Chau -> Unit
         }
+        return bytes
+    }
+
+    private fun escribirPortapapeles(mensaje: Mensaje.Portapapeles): ByteArray {
+        val texto = mensaje.texto.toByteArray(StandardCharsets.UTF_8)
+        require(texto.size <= Tipo.MAXIMO_TEXTO) { "El texto del portapapeles pasa de ${Tipo.MAXIMO_TEXTO} bytes." }
+        val bytes = ByteArray(Tipo.CABECERA_PORTAPAPELES + texto.size)
+        ByteBuffer
+            .wrap(bytes)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .put(Tipo.PORTAPAPELES.toByte())
+            .put(mensaje.estado.toByte())
+            .putInt(texto.size)
+            .put(texto)
         return bytes
     }
 
@@ -83,6 +102,7 @@ class LectorProtocolo {
         val tamano = Tipo.tamano(tipo)
         if (tamano == 0) throw ProtocoloException("Tipo de mensaje desconocido: 0x%02X".format(tipo))
         if (fin - inicio < tamano) return null
+        if (tipo == Tipo.PORTAPAPELES) return leerPortapapeles()
         val b = ByteBuffer.wrap(buffer, inicio + 1, tamano - 1).order(ByteOrder.LITTLE_ENDIAN)
         val mensaje =
             when (tipo) {
@@ -94,16 +114,34 @@ class LectorProtocolo {
                 Tipo.RUEDA -> Mensaje.Rueda(b.get().toInt())
                 Tipo.TECLAS -> leerTeclas(b)
                 Tipo.TECLADO -> Mensaje.Teclado(b.get().toInt() != 0)
+                Tipo.PEDIR_PORTAPAPELES -> Mensaje.PedirPortapapeles
                 Tipo.LATIDO -> Mensaje.Latido(b.long)
                 Tipo.ECO -> Mensaje.Eco(b.long, b.long)
                 else -> Mensaje.Chau
             }
-        inicio += tamano
+        consumir(tamano)
+        return mensaje
+    }
+
+    /** `PORTAPAPELES` tiene largo variable: la cabecera dice cuánto texto sigue (ADR 0014). */
+    private fun leerPortapapeles(): Mensaje? {
+        val cabecera = ByteBuffer.wrap(buffer, inicio + 1, Tipo.CABECERA_PORTAPAPELES - 1).order(ByteOrder.LITTLE_ENDIAN)
+        val estado = cabecera.get().toInt() and 0xFF
+        val largo = cabecera.int.toLong() and 0xFFFFFFFFL
+        if (largo > Tipo.MAXIMO_TEXTO) throw ProtocoloException("Texto del portapapeles demasiado largo: $largo bytes")
+        val total = Tipo.CABECERA_PORTAPAPELES + largo.toInt()
+        if (fin - inicio < total) return null
+        val texto = String(buffer, inicio + Tipo.CABECERA_PORTAPAPELES, largo.toInt(), StandardCharsets.UTF_8)
+        consumir(total)
+        return Mensaje.Portapapeles(estado, texto)
+    }
+
+    private fun consumir(cantidad: Int) {
+        inicio += cantidad
         if (inicio == fin) {
             inicio = 0
             fin = 0
         }
-        return mensaje
     }
 
     private fun leerTeclas(b: ByteBuffer): Mensaje.Teclas {

@@ -1,9 +1,10 @@
 {
   "descripcion": "Mensajes de ejemplo del protocolo de Brinquito (specs/design.md §6) con sus bytes exactos. Los leen las pruebas de C# (Brinquito.Core.Tests) y de Kotlin (agente): los dos lados tienen que escribir y leer los mismos bytes.",
-  "versionProtocolo": 2,
+  "versionProtocolo": 3,
   "vectores": [
     { "nombre": "HOLA con la versión 1", "tipo": "HOLA", "campos": { "version": 1 }, "bytes": "01 01 00" },
     { "nombre": "HOLA con la versión 2 (hito 2, teclado)", "tipo": "HOLA", "campos": { "version": 2 }, "bytes": "01 02 00" },
+    { "nombre": "HOLA con la versión 3 (hito 3, portapapeles)", "tipo": "HOLA", "campos": { "version": 3 }, "bytes": "01 03 00" },
     { "nombre": "HOLA con una versión de dos bytes", "tipo": "HOLA", "campos": { "version": 513 }, "bytes": "01 01 02" },
     { "nombre": "LISTO de Android 15 con pantalla 1220x2712", "tipo": "LISTO", "campos": { "android": 15, "ancho": 1220, "alto": 2712 }, "bytes": "02 0F C4 04 98 0A" },
     { "nombre": "LISTO sin tamaño de pantalla", "tipo": "LISTO", "campos": { "android": 0, "ancho": 0, "alto": 0 }, "bytes": "02 00 00 00 00 00" },
@@ -21,12 +22,21 @@
     { "nombre": "TECLAS con los 8 modificadores y 6 teclas", "tipo": "TECLAS", "campos": { "modificadores": 255, "teclas": [4, 5, 6, 7, 51, 100] }, "bytes": "13 FF 04 05 06 07 33 64" },
     { "nombre": "TECLADO crear", "tipo": "TECLADO", "campos": { "crear": true }, "bytes": "14 01" },
     { "nombre": "TECLADO quitar", "tipo": "TECLADO", "campos": { "crear": false }, "bytes": "14 00" },
+    { "nombre": "PORTAPAPELES con texto vacío", "tipo": "PORTAPAPELES", "campos": { "estado": 0, "texto": "" }, "bytes": "30 00 00 00 00 00" },
+    { "nombre": "PORTAPAPELES con Hola", "tipo": "PORTAPAPELES", "campos": { "estado": 0, "texto": "Hola" }, "bytes": "30 00 04 00 00 00 48 6F 6C 61" },
+    { "nombre": "PORTAPAPELES con tildes, ñ y un emoji en UTF-8", "tipo": "PORTAPAPELES", "campos": { "estado": 0, "texto": "\u00f1 \u00e1 \ud83d\ude00" }, "bytes": "30 00 0A 00 00 00 C3 B1 20 C3 A1 20 F0 9F 98 80" },
+    { "nombre": "PORTAPAPELES con un salto de línea", "tipo": "PORTAPAPELES", "campos": { "estado": 0, "texto": "a\nb" }, "bytes": "30 00 03 00 00 00 61 0A 62" },
+    { "nombre": "PORTAPAPELES sin cambios", "tipo": "PORTAPAPELES", "campos": { "estado": 1, "texto": "" }, "bytes": "30 01 00 00 00 00" },
+    { "nombre": "PORTAPAPELES sensible", "tipo": "PORTAPAPELES", "campos": { "estado": 3, "texto": "" }, "bytes": "30 03 00 00 00 00" },
+    { "nombre": "PORTAPAPELES que no se pudo leer", "tipo": "PORTAPAPELES", "campos": { "estado": 5, "texto": "" }, "bytes": "30 05 00 00 00 00" },
+    { "nombre": "PEDIR_PORTAPAPELES", "tipo": "PEDIR_PORTAPAPELES", "campos": {}, "bytes": "31" },
     { "nombre": "LATIDO con una marca de 8 bytes", "tipo": "LATIDO", "campos": { "marca": 1234605616436508552 }, "bytes": "20 88 77 66 55 44 33 22 11" },
     { "nombre": "ECO con la marca y la hora del agente", "tipo": "ECO", "campos": { "marca": 72623859790382856, "escrito": 1000000 }, "bytes": "21 08 07 06 05 04 03 02 01 40 42 0F 00 00 00 00 00" },
     { "nombre": "CHAU", "tipo": "CHAU", "campos": {}, "bytes": "7F" }
   ],
   "invalidos": [
     { "nombre": "Tipo desconocido", "bytes": "55" },
-    { "nombre": "Tipo cero", "bytes": "00 01 02" }
+    { "nombre": "Tipo cero", "bytes": "00 01 02" },
+    { "nombre": "PORTAPAPELES más largo que el máximo de 256 KiB", "bytes": "30 00 01 00 04 00" }
   ]
 }

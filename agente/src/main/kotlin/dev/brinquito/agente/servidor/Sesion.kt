@@ -1,7 +1,9 @@
 package dev.brinquito.agente.servidor
 
 import dev.brinquito.agente.Contrato
+import dev.brinquito.agente.portapapeles.SincroDelAgente
 import dev.brinquito.agente.protocolo.CodigoError
+import dev.brinquito.agente.protocolo.EstadoPortapapeles
 import dev.brinquito.agente.protocolo.Mensaje
 import dev.brinquito.agente.uhid.HidKeyboardDescriptor
 import dev.brinquito.agente.uhid.Particion
@@ -15,6 +17,8 @@ import dev.brinquito.agente.uhid.UhidEvents
  * @param android versión mayor de Android, para el `LISTO`.
  * @param teclado "Brinquito Teclado" del hito 2; se crea con `TECLADO(1)` y se quita con `TECLADO(0)` (RF-13).
  *   Sin teclado, esos mensajes se ignoran.
+ * @param portapapeles portapapeles del celular del hito 3 (design.md §12). Sin él, `PEDIR_PORTAPAPELES` se contesta
+ *   "no se pudo".
  */
 class Sesion(
     private val mouse: MouseVirtual,
@@ -23,6 +27,7 @@ class Sesion(
     private val ancho: Int = 0,
     private val alto: Int = 0,
     private val teclado: TecladoVirtual? = null,
+    private val portapapeles: SincroDelAgente? = null,
 ) {
     private var saludada = false
     private var mouseCreado = false
@@ -64,6 +69,16 @@ class Sesion(
             is Mensaje.Teclado -> {
                 if (mensaje.crear) crearTeclado() else quitarTeclado()
                 emptyList()
+            }
+
+            // Se atiende en este mismo hilo: el texto queda puesto antes de cualquier tecla que venga detrás (RF-14.1).
+            is Mensaje.Portapapeles -> {
+                if (mensaje.estado == EstadoPortapapeles.TEXTO) portapapeles?.recibirDeLaPc(mensaje.texto)
+                emptyList()
+            }
+
+            Mensaje.PedirPortapapeles -> {
+                listOf(portapapeles?.pedir() ?: Mensaje.Portapapeles(EstadoPortapapeles.NO_SE_PUDO, ""))
             }
 
             is Mensaje.Latido -> {
