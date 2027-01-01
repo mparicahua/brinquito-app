@@ -22,9 +22,11 @@ internal sealed class TrayApp : ApplicationContext
     private readonly NotifyIcon _icono;
     private readonly ToolStripMenuItem _estado = new() { Enabled = false };
     private readonly ToolStripMenuItem _pausar = new("Pausar");
+    private readonly ToolStripMenuItem _avisoPortapapeles = new() { Enabled = false, Visible = false };
     private readonly WindowsInput _entrada;
     private readonly WindowsMouse _mouse;
     private readonly WindowsDesktop _escritorio;
+    private readonly WindowsClipboard _portapapeles;
     private readonly BrinquitoController _controlador;
     private readonly CancellationTokenSource _parar = new();
     private readonly Task _conexion;
@@ -42,12 +44,26 @@ internal sealed class TrayApp : ApplicationContext
         _entrada = new WindowsInput(TimeProvider.System, teclado);
         _mouse = new WindowsMouse();
         _escritorio = new WindowsDesktop();
-        _controlador = new BrinquitoController(_entrada, _mouse, _escritorio, TimeProvider.System, teclado)
+        _portapapeles = new WindowsClipboard();
+        _controlador = new BrinquitoController(_entrada, _mouse, _escritorio, TimeProvider.System, teclado, _portapapeles)
         {
             Borde = _ajustes.Borde,
             Velocidad = _ajustes.Velocidad,
         };
+        _controlador.Portapapeles.Activo = _ajustes.CompartirPortapapeles;
         _controlador.ModoCambiado += modo => _interfaz.Post(_ => Mostrar(), null);
+
+        // RF-15.3, RF-16, RF-17: lo que no pasó se dice en una frase en el menú. Nunca se registra el texto (RNF-8).
+        _portapapeles.FalloAlEscribir += _controlador.Portapapeles.Avisar;
+        _controlador.Portapapeles.AvisoCambiado += aviso =>
+        {
+            if (aviso is not null)
+            {
+                Registro.Escribir("Portapapeles: " + aviso);
+            }
+
+            _interfaz.Post(_ => MostrarAvisoDelPortapapeles(aviso), null);
+        };
 
         _conexion = Task.Run(() => ConectarAsync(_parar.Token));
         Mostrar();
@@ -71,6 +87,7 @@ internal sealed class TrayApp : ApplicationContext
             _entrada.Dispose();
             _mouse.Dispose();
             _escritorio.Dispose();
+            _portapapeles.Dispose();
             _icono.Visible = false;
             _icono.Dispose();
             _parar.Dispose();
@@ -144,6 +161,12 @@ internal sealed class TrayApp : ApplicationContext
         _pausar.Enabled = modo != DeviceMode.NoDevice;
     }
 
+    private void MostrarAvisoDelPortapapeles(string? aviso)
+    {
+        _avisoPortapapeles.Text = aviso is null ? string.Empty : Recortar(aviso, 120);
+        _avisoPortapapeles.Visible = aviso is not null;
+    }
+
     private ContextMenuStrip Menu()
     {
         var menu = new ContextMenuStrip();
@@ -192,6 +215,15 @@ internal sealed class TrayApp : ApplicationContext
             velocidad.DropDownItems.Add(item);
         }
 
+        // RF-16.4: compartir el portapapeles se puede apagar del todo.
+        var portapapeles = new ToolStripMenuItem("Compartir portapapeles") { Checked = _ajustes.CompartirPortapapeles, CheckOnClick = true };
+        portapapeles.CheckedChanged += (_, _) =>
+        {
+            _controlador.Portapapeles.Activo = portapapeles.Checked;
+            _ajustes.CompartirPortapapeles = portapapeles.Checked;
+            _ajustes.Guardar();
+        };
+
         _pausar.Click += (_, _) =>
         {
             if (_controlador.Modo == DeviceMode.Paused)
@@ -221,7 +253,7 @@ internal sealed class TrayApp : ApplicationContext
         var salir = new ToolStripMenuItem("Salir");
         salir.Click += (_, _) => ExitThread();
 
-        menu.Items.AddRange([borde, velocidad, _pausar, new ToolStripSeparator(), medicion, registro, new ToolStripSeparator(), salir]);
+        menu.Items.AddRange([borde, velocidad, portapapeles, _avisoPortapapeles, _pausar, new ToolStripSeparator(), medicion, registro, new ToolStripSeparator(), salir]);
         return menu;
     }
 

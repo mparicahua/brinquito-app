@@ -124,6 +124,35 @@ public class AgentSessionTests
     }
 
     [Fact]
+    public async Task AvisaCuandoElAgenteMandaSuPortapapeles() // RF-14.2
+    {
+        var sesion = Sesion();
+        var recibidos = new List<Portapapeles>();
+        sesion.PortapapelesRecibido += p =>
+        {
+            lock (recibidos)
+            {
+                recibidos.Add(p);
+            }
+        };
+        await sesion.SaludarAsync(TimeSpan.FromSeconds(3), _ct);
+        var ejecucion = sesion.EjecutarAsync(_ct);
+
+        _agente.Mandar(Portapapeles.ConTexto("del celular"));
+        await Esperar(() =>
+        {
+            lock (recibidos)
+            {
+                return recibidos.Count == 1;
+            }
+        });
+        _agente.Cortar();
+        await ejecucion.WaitAsync(Espera, _ct);
+
+        Assert.Equal([Portapapeles.ConTexto("del celular")], recibidos);
+    }
+
+    [Fact]
     public async Task UnErrorDelAgenteDuranteLaSesionLaTermina()
     {
         var sesion = Sesion();

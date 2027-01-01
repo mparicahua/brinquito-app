@@ -37,7 +37,7 @@ public class ModeStateMachineTests
 
         Assert.Equal(DeviceMode.OnDevice, m.Modo);
         Assert.Equal<Orden>(
-            [new CapturarMouse(), new CapturarTeclado(), new EnviarMensaje(new Mover(1, 0)), new EnviarMensaje(new Mover(-1, 0)), new EnviarMensaje(new Teclado(true))],
+            [new CapturarMouse(), new CapturarTeclado(), new EnviarMensaje(new Mover(1, 0)), new EnviarMensaje(new Mover(-1, 0)), new MandarPortapapelesAlCelular(), new EnviarMensaje(new Teclado(true))],
             ordenes);
     }
 
@@ -50,8 +50,28 @@ public class ModeStateMachineTests
 
         Assert.Equal(DeviceMode.Ready, m.Modo);
         Assert.Equal<Orden>(
-            [new LiberarMouse(), new LiberarTeclado(), new MoverPuntero(1919, 500), new EnviarMensaje(new Botones(MouseButtons.None)), new EnviarMensaje(Teclas.Vacio), new EnviarMensaje(new Teclado(false))],
+            [new LiberarMouse(), new LiberarTeclado(), new MoverPuntero(1919, 500), new EnviarMensaje(new Botones(MouseButtons.None)), new EnviarMensaje(Teclas.Vacio), new EnviarMensaje(new Teclado(false)), new TraerPortapapelesDelCelular()],
             ordenes);
+    }
+
+    [Fact]
+    public void ElPortapapelesVaAntesDeCrearElTeclado() // RF-14.1: un Ctrl+V inmediato pega lo nuevo
+    {
+        var m = new ModeStateMachine();
+        m.AgenteConectado();
+
+        var ordenes = m.Saltar(1919, 500).ToList();
+
+        Assert.True(ordenes.FindIndex(o => o is MandarPortapapelesAlCelular) < ordenes.IndexOf(new EnviarMensaje(new Teclado(true))));
+    }
+
+    [Fact]
+    public void VolverPorFalloNoPideElPortapapeles() // RF-14.4
+    {
+        Assert.DoesNotContain(EnDispositivo().SesionBloqueada(), o => o is TraerPortapapelesDelCelular);
+        Assert.DoesNotContain(EnDispositivo().CanalPerdido(), o => o is TraerPortapapelesDelCelular);
+        Assert.DoesNotContain(EnDispositivo().Pausar(), o => o is TraerPortapapelesDelCelular);
+        Assert.DoesNotContain(EnDispositivo().Detener(), o => o is TraerPortapapelesDelCelular);
     }
 
     [Fact]

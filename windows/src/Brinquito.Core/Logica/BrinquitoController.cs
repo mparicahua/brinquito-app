@@ -23,6 +23,8 @@ public sealed class BrinquitoController : IDisposable
     private readonly MotionCoalescer _movimiento;
     private readonly ITimer _envioPendiente;
     private readonly KeyRouter _teclado;
+    private readonly ClipboardSync _portapapeles = new();
+    private readonly ILocalClipboard? _portapapelesLocal;
     private IAgentLink? _agente;
     private int _ruedaPendiente;
     private bool _cerrado;
@@ -30,7 +32,14 @@ public sealed class BrinquitoController : IDisposable
     /// <param name="teclado">
     /// El mismo <see cref="KeyRouter"/> que usa el adaptador de teclado de Windows; si falta, se crea uno.
     /// </param>
-    public BrinquitoController(IInputEvents entrada, ILocalMouse mouse, IDesktopLayout escritorio, TimeProvider tiempo, KeyRouter? teclado = null)
+    /// <param name="portapapeles">El portapapeles de la PC (hito 3); sin él, el portapapeles no se comparte.</param>
+    public BrinquitoController(
+        IInputEvents entrada,
+        ILocalMouse mouse,
+        IDesktopLayout escritorio,
+        TimeProvider tiempo,
+        KeyRouter? teclado = null,
+        ILocalClipboard? portapapeles = null)
     {
         ArgumentNullException.ThrowIfNull(entrada);
         ArgumentNullException.ThrowIfNull(mouse);
@@ -48,6 +57,12 @@ public sealed class BrinquitoController : IDisposable
         _entrada.KeysChanged += AlCambiarTeclas;
         _entrada.ReturnKeyPressed += AlPresionarRegreso;
         _entrada.SessionLocked += AlBloquearSesion;
+
+        _portapapelesLocal = portapapeles;
+        if (_portapapelesLocal is not null)
+        {
+            _portapapelesLocal.TextoCambiado += _portapapeles.CopiadoEnLaPc;
+        }
     }
 
     /// <summary>Cambió el modo. Se avisa fuera del candado.</summary>
@@ -107,6 +122,32 @@ public sealed class BrinquitoController : IDisposable
     /// <summary>Quién decide adónde va cada tecla; lo comparte con el adaptador de teclado de Windows.</summary>
     public KeyRouter Teclado => _teclado;
 
+    /// <summary>Qué se hace con el portapapeles (hito 3): el menú lo enciende y apaga y muestra su aviso.</summary>
+    public ClipboardSync Portapapeles => _portapapeles;
+
+    /// <summary>
+    /// El agente contestó con su portapapeles (RF-14.2). Si cambió, se escribe en la PC. No toca el estado del
+    /// mouse, así que no pasa por el candado.
+    /// </summary>
+    public void RecibirPortapapeles(Portapapeles mensaje)
+    {
+        if (_portapapelesLocal is null || _portapapeles.AlRecibir(mensaje) is not { } texto)
+        {
+            return;
+        }
+
+        try
+        {
+            _portapapelesLocal.Escribir(texto);
+        }
+#pragma warning disable CA1031 // El portapapeles nunca puede tumbar la conexión (RF-17.1).
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            _portapapeles.Avisar("No pude escribir en el portapapeles de la PC.");
+        }
+    }
+
     /// <summary>El agente está listo: desde ahora se puede saltar.</summary>
     public void ConectarAgente(IAgentLink agente)
     {
@@ -140,6 +181,11 @@ public sealed class BrinquitoController : IDisposable
         _entrada.KeysChanged -= AlCambiarTeclas;
         _entrada.ReturnKeyPressed -= AlPresionarRegreso;
         _entrada.SessionLocked -= AlBloquearSesion;
+        if (_portapapelesLocal is not null)
+        {
+            _portapapelesLocal.TextoCambiado -= _portapapeles.CopiadoEnLaPc;
+        }
+
         Aplicar(_estados.Detener);
         lock (_candado)
         {
@@ -301,6 +347,12 @@ public sealed class BrinquitoController : IDisposable
                 break;
             case EnviarMensaje e:
                 _agente?.Enviar(e.Mensaje);
+                break;
+            case MandarPortapapelesAlCelular when _portapapelesLocal is not null && _portapapeles.AlSaltar() is { } texto:
+                _agente?.Enviar(texto);
+                break;
+            case TraerPortapapelesDelCelular when _portapapelesLocal is not null && _portapapeles.Activo:
+                _agente?.Enviar(PedirPortapapeles.Instancia);
                 break;
         }
     }

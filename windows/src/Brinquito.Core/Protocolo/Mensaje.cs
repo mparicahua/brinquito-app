@@ -13,9 +13,33 @@ public enum TipoMensaje : byte
     Rueda = 0x12,
     Teclas = 0x13,
     Teclado = 0x14,
+    Portapapeles = 0x30,
+    PedirPortapapeles = 0x31,
     Latido = 0x20,
     Eco = 0x21,
     Chau = 0x7F,
+}
+
+/// <summary>Qué trae un mensaje <c>PORTAPAPELES</c> (design.md §12.4). Los mismos valores usa el agente en Kotlin.</summary>
+public enum EstadoPortapapeles : byte
+{
+    /// <summary>Trae texto. Es el único estado que manda la PC.</summary>
+    Texto = 0,
+
+    /// <summary>El portapapeles del celular no cambió desde la última vez.</summary>
+    SinCambios = 1,
+
+    /// <summary>Lo copiado en el celular no es texto (por ejemplo, una imagen).</summary>
+    SinTexto = 2,
+
+    /// <summary>Android lo marcó como sensible (RF-16.2).</summary>
+    Sensible = 3,
+
+    /// <summary>Pasa de 256 KiB (RF-15.3).</summary>
+    MuyGrande = 4,
+
+    /// <summary>El agente no pudo leerlo (RF-17.1).</summary>
+    NoSePudo = 5,
 }
 
 /// <summary>Por qué el agente rechazó la conexión. Los mismos códigos usa el agente en Kotlin.</summary>
@@ -107,6 +131,35 @@ public sealed record Teclas(byte Modificadores, byte T1 = 0, byte T2 = 0, byte T
 public sealed record Teclado(bool Crear) : Mensaje
 {
     public override TipoMensaje Tipo => TipoMensaje.Teclado;
+}
+
+/// <summary>
+/// Ambos sentidos (hito 3): el texto del portapapeles, o por qué no viene (design.md §12.4). Es el único mensaje de
+/// largo variable (ADR 0014). Si <see cref="Estado"/> no es <see cref="EstadoPortapapeles.Texto"/>, el texto va vacío.
+/// </summary>
+public sealed record Portapapeles(EstadoPortapapeles Estado, string Texto) : Mensaje
+{
+    /// <summary>Cabecera: tipo, estado (u8) y largo del texto en bytes (u32).</summary>
+    public const int Cabecera = 6;
+
+    /// <summary>Largo máximo del texto en bytes UTF-8 (RF-15.3).</summary>
+    public const int MaximoBytes = 262_144;
+
+    public override TipoMensaje Tipo => TipoMensaje.Portapapeles;
+
+    /// <summary>Un mensaje con texto.</summary>
+    public static Portapapeles ConTexto(string texto) => new(EstadoPortapapeles.Texto, texto);
+
+    /// <summary>Un mensaje sin texto, con el motivo.</summary>
+    public static Portapapeles Sin(EstadoPortapapeles estado) => new(estado, string.Empty);
+}
+
+/// <summary>PC → agente (hito 3): pide el portapapeles del celular; el agente contesta un <see cref="Portapapeles"/>.</summary>
+public sealed record PedirPortapapeles : Mensaje
+{
+    public static PedirPortapapeles Instancia { get; } = new();
+
+    public override TipoMensaje Tipo => TipoMensaje.PedirPortapapeles;
 }
 
 /// <summary>Ambos sentidos: latido con la marca de tiempo de la PC en µs (RNF-3).</summary>

@@ -1,6 +1,6 @@
 # 0013. El portapapeles se sincroniza al cruzar
 
-- **Estado:** Propuesta (espera la decisión de Mharco, RF-14)
+- **Estado:** Aceptada (Mharco, 2027-01-01)
 - **Fecha:** 2026-12-31
 - **Decide:** Mharco
 
@@ -10,7 +10,7 @@ El portapapeles se puede pasar de un lado al otro en dos momentos: cuando el mou
 
 ## Decisión
 
-**Opción A (recomendada):** al saltar al celular se manda lo último copiado en la PC, si cambió; al volver con la tecla de regreso se trae lo último copiado en el celular, si cambió. La opción B (siempre, al copiar) queda como alternativa (design.md §12.7).
+**Opción A (elegida por Mharco el 2027-01-01):** al saltar al celular se manda lo último copiado en la PC, si cambió; al volver con la tecla de regreso se trae lo último copiado en el celular, si cambió. La opción B (siempre, al copiar) queda como alternativa (design.md §12.7).
 
 ## Por qué
 

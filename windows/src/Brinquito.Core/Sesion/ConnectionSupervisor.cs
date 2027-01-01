@@ -99,6 +99,7 @@ public sealed class ConnectionSupervisor
         await using (canal.ConfigureAwait(false))
         {
             var sesion = new AgentSession(canal, _tiempo);
+            sesion.PortapapelesRecibido += _controlador.RecibirPortapapeles;
             await sesion.SaludarAsync(LimiteSaludo, ct).ConfigureAwait(false);
             SesionActual = sesion;
             _controlador.ConectarAgente(sesion);

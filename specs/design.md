@@ -384,13 +384,13 @@ El gancho de bajo nivel puede descartar `Win`, `Alt+Tab`, `Alt+F4`, `Ctrl+Esc` y
 
 ## 12. Hito 3: portapapeles
 
-Responde a requirements.md §9 (v0.1, propuesta). Este diseño sigue la opción A de RF-14 (sincronizar al cruzar); §12.7 dice qué cambia con la opción B.
+Responde a requirements.md §9. Mharco eligió la opción A de RF-14 (sincronizar al cruzar) el 2027-01-01; §12.7 queda como referencia de lo que cambiaría con la opción B.
 
 ### 12.1 Decisiones
 
 | Decisión | Elección | Por qué |
 |----------|----------|---------|
-| Cuándo | **Al cruzar** (RF-14, opción A, recomendada; [ADR 0013](../docs/adr/0013-portapapeles-al-cruzar.md), propuesta) | El usuario solo pega en el lado donde está el mouse, así que basta con pasar el texto en el momento del salto. No hay que escuchar el portapapeles del celular todo el tiempo. |
+| Cuándo | **Al cruzar** (RF-14, opción A, elegida por Mharco; [ADR 0013](../docs/adr/0013-portapapeles-al-cruzar.md)) | El usuario solo pega en el lado donde está el mouse, así que basta con pasar el texto en el momento del salto. No hay que escuchar el portapapeles del celular todo el tiempo. |
 | Quién lee el portapapeles de Android | El **agente**, con el servicio del sistema `clipboard` (interfaz interna `IClipboard`) por reflexión, como paquete `com.android.shell` | El agente ya corre como usuario `shell` (uid 2000), y Android deja a `Shell` leer el portapapeles sin tener una ventana al frente, que es lo que Android 10+ exige a las apps normales (hasta donde se sabe, por el permiso `READ_CLIPBOARD_IN_BACKGROUND` que `Shell` tiene para pruebas; se confirma en el POCO en T11.1). Así lo hacen otras herramientas que corren con permisos de ADB (en Android normal sale el aviso "Shell pegó desde tu portapapeles" [9]). No hace falta instalar nada. |
 | Cómo se lee en Windows | `AddClipboardFormatListener` en una ventana solo de mensajes, que recibe `WM_CLIPBOARDUPDATE`; el texto se lee con `CF_UNICODETEXT` en ese momento y se guarda | Leer al copiar (y no al saltar) deja el salto rápido: si otro programa tiene el portapapeles abierto, el salto no espera. |
 | Mensaje | Uno nuevo de **largo variable**, `PORTAPAPELES`, con cabecera fija y el texto en UTF-8 ([ADR 0014](../docs/adr/0014-mensajes-de-largo-variable.md), amplía el 0006) | Un texto no cabe en un mensaje de tamaño fijo. La cabecera dice cuánto mide, así el lector sigue sabiendo dónde termina cada mensaje. |
@@ -422,7 +422,7 @@ Esto corre en el mismo hilo que lee el socket: así el texto queda puesto antes 
 | `SincroDelAgente` | Agente | Lógica pura: recuerda lo puesto y lo mandado, decide entre "texto", "sin cambios", "sin texto", "sensible" y "muy grande"; convierte saltos de línea. | RF-14.3, RF-15, RF-16.2 |
 | `Sesion` (cambia) | Agente | `PORTAPAPELES` de la PC → escribir; `PEDIR_PORTAPAPELES` → contestar con `PORTAPAPELES`. Un fallo del portapapeles nunca corta la sesión (RF-17.1). | RF-14, RF-17 |
 | `ClipboardSync` | Core | Lógica pura: guarda el último texto copiado en la PC (con su número de secuencia) y el último sincronizado en cada sentido; al saltar, dice si hay que mandar; al recibir del agente, dice si hay que escribir en Windows. Aplica los límites de RF-15. | RF-14, RF-15 |
-| `ModeStateMachine` (cambia) | Core | Al entrar en Modo dispositivo, la orden `MandarPortapapeles` va **antes** de `TECLADO(1)`. Al salir por la tecla de regreso, después de liberar, la orden `PedirPortapapeles`. Al salir por fallo, no se pide nada. | RF-14.1, RF-14.2, RF-14.4 |
+| `ModeStateMachine` (cambia) | Core | Al entrar en Modo dispositivo, la orden `MandarPortapapelesAlCelular` va **antes** de `TECLADO(1)`. Al salir por la tecla de regreso, después de liberar, la orden `TraerPortapapelesDelCelular`. Al salir por fallo, no se pide nada. | RF-14.1, RF-14.2, RF-14.4 |
 | `ILocalClipboard` | Core (puerto) | `TextoCambiado` (evento con texto y si es privado), `Escribir(texto)`. | RF-14, RF-16.1 |
 | `WindowsClipboard` | Windows | Ventana solo de mensajes con `AddClipboardFormatListener`; en `WM_CLIPBOARDUPDATE` lee `CF_UNICODETEXT` y mira los formatos de privacidad de RF-16.1; escribe con `OpenClipboard`/`SetClipboardData` en el hilo de la interfaz, con reintentos cortos si otro programa lo tiene abierto. No se dispara a sí mismo: ignora el aviso que causa su propia escritura (compara `GetClipboardSequenceNumber`). | RF-14, RF-16.1, RF-17.1 |
 | `TrayApp` (cambia) | App | Menú **Compartir portapapeles** y la última frase de estado del portapapeles (por ejemplo, "El texto copiado es muy grande para el celular"). | RF-15.3, RF-16.4, RF-17 |

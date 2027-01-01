@@ -168,36 +168,36 @@ Código:
 
 # Hito 3: portapapeles
 
-> Requisitos en [requirements.md §9](requirements.md#9-hito-3-portapapeles) y diseño en [design.md §12](design.md#12-hito-3-portapapeles). Propuesta: espera la decisión de Mharco sobre cuándo se sincroniza (RF-14). Estas tareas siguen la opción A (al cruzar).
+> Requisitos en [requirements.md §9](requirements.md#9-hito-3-portapapeles) y diseño en [design.md §12](design.md#12-hito-3-portapapeles). Decidido por Mharco el 2027-01-01: el portapapeles se pasa al cruzar (RF-14, opción A).
 > Hito 3: **lo que se copia en la PC se pega en el celular al saltar, y lo que se copia en el celular se pega en la PC al volver**.
 
 ## Fase 11 — Riesgo primero: el portapapeles de `Shell` en el POCO
 
-- [ ] **T11.1** Prototipo `PruebaPortapapeles` en el agente (como `PruebaTeclado`): escribe un texto con tildes, `ñ` y un emoji en el portapapeles del celular, espera a que Mharco copie algo y lo lee; imprime cuánto tardó cada llamada y qué firma de `IClipboard` usó. — **[Claude]** lo hace, **[Mharco]** lo prueba en el POCO: el texto se puede pegar en una nota; lo que copia en el celular aparece en PowerShell; anotar los avisos de Android y si HyperOS pide algún permiso. (RF-14, RF-17.2, riesgo de §9)
+- [ ] **T11.1** Prototipo `PruebaPortapapeles` en el agente (hecho, **[Claude]**; guía en [docs/probar-hito3.md](../docs/probar-hito3.md) §1) (como `PruebaTeclado`): escribe un texto con tildes, `ñ` y un emoji en el portapapeles del celular, espera a que Mharco copie algo y lo lee; imprime cuánto tardó cada llamada y qué firma de `IClipboard` usó. — **[Claude]** lo hace, **[Mharco]** lo prueba en el POCO: el texto se puede pegar en una nota; lo que copia en el celular aparece en PowerShell; anotar los avisos de Android y si HyperOS pide algún permiso. (RF-14, RF-17.2, riesgo de §9)
 
 > **Punto de control:** si HyperOS no deja a `Shell` leer o escribir el portapapeles, se para y se decide con Mharco antes de seguir.
 
 ## Fase 12 — Protocolo versión 3 y agente (TDD)
 
 Pruebas primero:
-- [ ] **T12.1** Vectores nuevos en `protocolo/vectores.json` (versión 3): `PORTAPAPELES` con texto vacío, con tildes y emoji, con salto de línea, "sin cambios", "sensible", "muy grande"; `PEDIR_PORTAPAPELES`; inválido: largo mayor al máximo. Pruebas de lectura partida en trozos en los dos lados. — **[Claude]** (design.md §12.4)
-- [ ] **T12.2** Pruebas de `ArgumentosDeIClipboard` con las firmas de Android 10, 12 y 14 de `getPrimaryClip`, `setPrimaryClip` y `getPrimaryClipDescription`. — **[Claude]** (RF-14)
-- [ ] **T12.3** Pruebas de `SincroDelAgente` y de la `Sesion` con un portapapeles falso: lo que puso la PC no vuelve como cambio; sin cambio de marca de tiempo no se lee; sensible y sin texto no se mandan; un fallo del portapapeles no corta la sesión; cada `PEDIR` tiene una respuesta. — **[Claude]** (RF-14.3, RF-15, RF-16.2, RF-17.1)
+- [x] **T12.1** Vectores nuevos en `protocolo/vectores.json` (versión 3): `PORTAPAPELES` con texto vacío, con tildes y emoji, con salto de línea, "sin cambios", "sensible", "muy grande"; `PEDIR_PORTAPAPELES`; inválido: largo mayor al máximo. Pruebas de lectura partida en trozos en los dos lados. — **[Claude]** (design.md §12.4)
+- [x] **T12.2** Pruebas de `ArgumentosDeIClipboard` con las firmas de Android 10, 12 y 14 de `getPrimaryClip`, `setPrimaryClip` y `getPrimaryClipDescription`. — **[Claude]** (RF-14)
+- [x] **T12.3** Pruebas de `SincroDelAgente` y de la `Sesion` con un portapapeles falso: lo que puso la PC no vuelve como cambio; sin cambio de marca de tiempo no se lee; sensible y sin texto no se mandan; un fallo del portapapeles no corta la sesión; cada `PEDIR` tiene una respuesta. — **[Claude]** (RF-14.3, RF-15, RF-16.2, RF-17.1)
 
 Código:
-- [ ] **T12.4** Implementar protocolo v3, `ArgumentosDeIClipboard`, `SincroDelAgente` y `PortapapelesAndroid` hasta verde. — **[Claude]**
+- [x] **T12.4** Implementar protocolo v3, `ArgumentosDeIClipboard`, `SincroDelAgente` y `PortapapelesAndroid` hasta verde. — **[Claude]**
 
 ## Fase 13 — Núcleo y Windows (TDD)
 
 Pruebas primero:
-- [ ] **T13.1** Pruebas de `ClipboardSync`: al saltar se manda solo si cambió desde la última vez; lo que llegó del celular no se vuelve a mandar; privado y más de 256 KiB no se mandan; `\r\n` ↔ `\n`; "sin cambios" del agente no toca Windows. — **[Claude]** (RF-14, RF-15, RF-16.1)
-- [ ] **T13.2** Pruebas de `ModeStateMachine`: al entrar, `PORTAPAPELES` va antes de `TECLADO(1)`; al volver con la tecla de regreso, `PEDIR_PORTAPAPELES` va después de liberar; al volver por fallo no se pide; con **Compartir portapapeles** apagado no se manda ni se pide nada. — **[Claude]** (RF-14.1, RF-14.2, RF-14.4, RF-16.4)
+- [x] **T13.1** Pruebas de `ClipboardSync`: al saltar se manda solo si cambió desde la última vez; lo que llegó del celular no se vuelve a mandar; privado y más de 256 KiB no se mandan; `\r\n` ↔ `\n`; "sin cambios" del agente no toca Windows. — **[Claude]** (RF-14, RF-15, RF-16.1)
+- [x] **T13.2** Pruebas de `ModeStateMachine`: al entrar, `PORTAPAPELES` va antes de `TECLADO(1)`; al volver con la tecla de regreso, `PEDIR_PORTAPAPELES` va después de liberar; al volver por fallo no se pide; con **Compartir portapapeles** apagado no se manda ni se pide nada. — **[Claude]** (RF-14.1, RF-14.2, RF-14.4, RF-16.4)
 
 Código:
-- [ ] **T13.3** Implementar `ClipboardSync`, `WindowsClipboard` (escucha, formatos de privacidad, escritura con reintentos sin dispararse a sí mismo) y el menú **Compartir portapapeles** con su frase de estado. — Verificación: compila y pasa en CI. **[Claude]** (RF-14 a RF-17)
+- [x] **T13.3** Implementar `ClipboardSync`, `WindowsClipboard` (escucha, formatos de privacidad, escritura con reintentos sin dispararse a sí mismo) y el menú **Compartir portapapeles** con su frase de estado. — Verificación: compila y pasa en CI. **[Claude]** (RF-14 a RF-17)
 
 ## Fase 14 — Prueba en el POCO y documentación
 
-- [ ] **T14.1** `docs/probar-hito3.md` (pasos) y `docs/pruebas-hito3.md` (tabla de resultados). — **[Claude]**
+- [x] **T14.1** `docs/probar-hito3.md` (pasos) y `docs/pruebas-hito3.md` (tabla de resultados). — **[Claude]**
 - [ ] **T14.2** Probar en la laptop con el POCO: copiar en la PC y pegar en un chat del celular; copiar en el celular y pegar en la PC; texto con emoji y varias líneas; texto de más de 256 KiB; una contraseña copiada desde un administrador de contraseñas no llega; volver sin copiar nada no cambia el portapapeles de la PC; apagar **Compartir portapapeles**; desconectar el cable con un texto grande. — **[Mharco]** (RF-14 a RF-17)
-- [ ] **T14.3** README: sección de portapapeles y qué avisos de Android pueden salir. — **[Claude]**
+- [x] **T14.3** README: sección de portapapeles y qué avisos de Android pueden salir. — **[Claude]**

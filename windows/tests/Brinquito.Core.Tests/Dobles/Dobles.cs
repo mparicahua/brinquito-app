@@ -70,3 +70,28 @@ internal sealed class AgenteGrabador : IAgentLink
 
     public void Enviar(Mensaje mensaje) => Mensajes.Add(mensaje);
 }
+
+/// <summary>Portapapeles de la PC en memoria: se copia a mano y guarda lo que Brinquito escribe.</summary>
+internal sealed class PortapapelesLocalFalso : ILocalClipboard
+{
+    public event Action<string?, bool>? TextoCambiado;
+
+    public List<string> Escritos { get; } = [];
+
+    public bool FallaAlEscribir { get; set; }
+
+    public void Copiar(string? texto, bool privado = false) => TextoCambiado?.Invoke(texto, privado);
+
+    public void Escribir(string texto)
+    {
+        if (FallaAlEscribir)
+        {
+            throw new InvalidOperationException("otro programa tiene el portapapeles abierto");
+        }
+
+        Escritos.Add(texto);
+        TextoCambiado?.Invoke(texto, false);
+    }
+
+    public bool TieneSuscriptores => TextoCambiado is not null;
+}
