@@ -1,5 +1,8 @@
 package dev.brinquito.agente.portapapeles
 
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+
 /** Portapapeles de Android en memoria: cuenta las lecturas (cada una haría salir el aviso de Android 12+). */
 class PortapapelesFalso : Portapapeles {
     var contenido = Contenido(null)
@@ -8,7 +11,11 @@ class PortapapelesFalso : Portapapeles {
     var fallaAlLeer = false
     var fallaAlEscribir = false
     var fallaLaMarca = false
-    val escritos = mutableListOf<String>()
+    val escritos: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    /** Si no es `null`, [escribir] espera a que se abra, como un `setPrimaryClip` lento con un texto grande. */
+    @Volatile
+    var bloqueo: CountDownLatch? = null
 
     /** Simula que el usuario copió algo en el celular. */
     fun copiar(
@@ -31,6 +38,7 @@ class PortapapelesFalso : Portapapeles {
     }
 
     override fun escribir(texto: String) {
+        bloqueo?.await()
         if (fallaAlEscribir) throw SecurityException("Android no dejó escribir")
         escritos += texto
         copiar(texto)

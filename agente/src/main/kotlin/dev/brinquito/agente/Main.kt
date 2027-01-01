@@ -1,6 +1,7 @@
 package dev.brinquito.agente
 
 import dev.brinquito.agente.portapapeles.PortapapelesAndroid
+import dev.brinquito.agente.portapapeles.PortapapelesEnSegundoPlano
 import dev.brinquito.agente.portapapeles.SincroDelAgente
 import dev.brinquito.agente.servidor.MouseUhid
 import dev.brinquito.agente.servidor.Servidor
@@ -56,7 +57,7 @@ object Main {
                 { System.nanoTime() / 1000 },
                 android = versionDeAndroid(),
                 teclado = teclado,
-                portapapeles = SincroDelAgente(PortapapelesAndroid()),
+                portapapeles = PortapapelesEnSegundoPlano(SincroDelAgente(PortapapelesAndroid())),
             )
         conexion.use { Servidor.atender(it.entrada, it.salida, sesion) }
         println("brinquito: conexión cerrada")
