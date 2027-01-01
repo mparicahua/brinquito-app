@@ -1,6 +1,6 @@
 # 0016. Compartir `localhost` con `adb reverse` y un reconciliador
 
-- **Estado:** Propuesta (falta que Mharco decida si los puertos van a todos los equipos o solo al activo)
+- **Estado:** Aceptada (Mharco, 2027-01-01)
 - **Fecha:** 2027-01-01
 - **Decide:** Mharco
 
@@ -10,7 +10,7 @@ Mharco programa páginas web en la PC (por ejemplo, Live Server en el puerto 550
 
 ## Decisión
 
-Brinquito guarda una lista de puertos y, para cada puerto compartido, mantiene en los equipos el equivalente de `adb reverse tcp:P tcp:P` con AdvancedSharpAdbClient. Un **reconciliador** puro compara cada 5 s (y cuando aparece un equipo) los `reverse` que debería haber con los que hay, y crea o quita solo los suyos, sin pisar los de otras herramientas (`allowRebind: false`). Al salir quita los que creó.
+Brinquito guarda una lista de puertos y, para cada puerto compartido, mantiene en **todos los equipos conectados y autorizados** (no solo en el activo; Mharco: "las dos como sugieres") el equivalente de `adb reverse tcp:P tcp:P` con AdvancedSharpAdbClient. Un **reconciliador** puro compara cada 5 s (y cuando aparece un equipo) los `reverse` que debería haber con los que hay, y crea o quita solo los suyos, sin pisar los de otras herramientas (`allowRebind: false`). Al salir quita los que creó.
 
 ## Por qué
 
@@ -23,4 +23,4 @@ Brinquito guarda una lista de puertos y, para cada puerto compartido, mantiene e
 
 - Cualquier app del equipo puede abrir ese `localhost` mientras el puerto esté compartido, igual que con `adb reverse` a mano; se dice en la guía.
 - Un servidor que escucha solo en IPv6 (`::1`) puede no verse si `adb.exe` conecta el lado de la PC por `127.0.0.1` (riesgo R-E2, se prueba en TE0.3).
-- Pendiente (pregunta 1 de specs/hito-equipos.md §1.8): si los puertos van a todos los equipos conectados o solo al activo. Al decidirlo, este ADR pasa a Aceptada.
+- Como los puertos van a todos los equipos, la misma página se puede ver en el POCO y en la tablet a la vez, aunque el mouse esté en uno solo.

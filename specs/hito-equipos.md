@@ -1,7 +1,7 @@
 # Brinquito App — Hito E: elegir equipo y compartir localhost (propuesta)
 
-> Estado: **v0.1 (2027-01-01)**. Va **antes** del hito 4 (archivos). Mharco eligió el 2027-01-01 "el 1 ahora, el 2 luego": en este hito hay **un equipo activo a la vez**, elegido desde el menú del icono; tener dos equipos en uso al mismo tiempo (cada uno en su borde) queda para un hito posterior (§1.9).
-> Faltan dos decisiones de Mharco (§1.8). Cuando las tome, este archivo pasa a v0.2 y se programa con TDD en otro PR.
+> Estado: **v0.2 (2027-01-01)**. Va **antes** del hito 4 (archivos). Mharco eligió el 2027-01-01 "el 1 ahora, el 2 luego": en este hito hay **un equipo activo a la vez**, elegido desde el menú del icono; tener dos equipos en uso al mismo tiempo (cada uno en su borde) queda para un hito posterior (§1.9).
+> Mharco tomó las dos decisiones de §1.8 el 2027-01-01 ("las dos como sugieres"). Falta la prueba rápida a mano (fase E0) antes de programar con TDD en otro PR.
 > **Por qué "hito E" y no "hito 4":** el hito 4 (archivos) ya está especificado en [hito4-archivos.md](hito4-archivos.md), con su guía [docs/probar-hito4.md](../docs/probar-hito4.md) y sus identificadores `RF-A…`. Para no renumerar nada de eso, este hito usa la letra **E** (de *equipos*): requisitos `RF-E1…`, fases `E0…E3`, tareas `TE0.1…`. El orden de construcción es: hitos 1 a 3 (listos) → **hito E** → hito 4 (archivos) → dos equipos a la vez → Wi-Fi.
 
 **Objetivo del hito:** con el POCO y la tablet conectados por USB al mismo tiempo, elegir desde el menú del icono en cuál trabaja el mouse y el teclado, ver cuál está activo y cuáles están conectados, y abrir en los equipos una página que corre en la PC (`http://localhost:5500`) sin escribir comandos de `adb`.
@@ -46,7 +46,7 @@
 2. Hacer clic en el equipo que ya está activo no debe hacer nada.
 3. El sistema debe **recordar** el último equipo elegido a mano (por su número de serie) aunque se cierre Brinquito o se reinicie la PC.
 4. Al arrancar, o cuando vuelve a aparecer el equipo recordado, el sistema debe usarlo si está conectado y es compatible.
-5. Si el equipo recordado **no** está conectado y hay otro compatible, el sistema debe hacer lo que Mharco decida en la pregunta 2 de §1.8.
+5. Si el equipo recordado **no** está conectado y hay otro compatible, el sistema debe usar el otro y decirlo en la línea de estado ("POCO F5 Pro no está conectado; usando Galaxy Tab S10 FE"), sin cambiar el recordado. Cuando el recordado vuelve, **no** le quita el mouse al otro: pasa a él la próxima vez que se corte la conexión o cuando el usuario lo elija (decidido, pregunta 2).
 6. Si hay varios equipos, ninguno recordado todavía, el sistema debe usar el primero que se conectó y mostrar un aviso de Windows una sola vez: "Usando POCO F5 Pro. Puedes cambiar en Equipos".
 7. Cambiar de equipo nunca debe dejar el mouse atrapado: si el cambio pasa estando en Modo dispositivo (por ejemplo, por una desconexión), primero se libera el mouse (RF-7) y después se conecta el otro.
 8. Mientras se conecta el nuevo equipo, el salto por el borde no debe llevar a ninguno de los dos.
@@ -66,7 +66,7 @@
    - una línea por cada puerto guardado, con check si está compartido, por ejemplo "localhost:5500";
    - **Agregar puerto…**, que pide un número de 1 a 65535 en una ventanita;
    - **Quitar puerto**, con un submenú de los puertos guardados.
-2. Cuando un puerto esté compartido, el sistema debe crear en cada equipo que toque (pregunta 1 de §1.8) el equivalente de `adb reverse tcp:P tcp:P`, de modo que `http://localhost:P` en el navegador del equipo abra lo que escucha en el puerto P de la PC.
+2. Cuando un puerto esté compartido, el sistema debe crear en **todos los equipos conectados y autorizados** (decidido, pregunta 1), no solo en el activo, el equivalente de `adb reverse tcp:P tcp:P`, de modo que `http://localhost:P` en el navegador del equipo abra lo que escucha en el puerto P de la PC.
 3. Hacer clic en un puerto debe compartirlo o dejar de compartirlo, sin borrarlo de la lista.
 4. El sistema debe **reponer** los puertos solo, en menos de 5 s, cuando un equipo se vuelve a conectar (cable, reinicio del celular, reinicio del servidor ADB por otra herramienta). No hace falta que el agente esté corriendo: compartir localhost funciona aunque el mouse no esté en uso o Brinquito esté en pausa.
 5. Brinquito solo debe tocar los puertos de **su** lista. Si en el equipo ya hay un `reverse` de ese puerto que apunta a otro lado (por ejemplo, el 8081 de React Native hacia otro puerto), no debe cambiarlo; la línea debe decir "5500: ya lo usa otra herramienta en el POCO F5 Pro". Si ya existe igual (`tcp:P` → `tcp:P`, hecho a mano), lo toma como compartido y no lo duplica.
@@ -87,7 +87,9 @@
 
 ### 1.8 Decisiones de Mharco
 
-| # | Pregunta | Recomendada | Otras opciones |
+**Decidido (Mharco, 2027-01-01): las dos recomendadas** ("Las dos como sugieres"). Se dejan las otras opciones como registro.
+
+| # | Pregunta | Elegida ✅ | Otras opciones |
 |---|----------|-------------|----------------|
 | 1 | Los puertos de **Compartir localhost**, ¿van a **todos** los equipos conectados o solo al activo? | **A todos los conectados y autorizados.** No cuesta nada (no pasa por el agente) y deja ver la misma página en el POCO y en la tablet a la vez (CU-E4), aunque el mouse esté en uno solo. | **Solo al activo:** se mueven al cambiar de equipo. Más "ordenado", pero para ver la página en el otro equipo hay que cambiar el activo. |
 | 2 | Si el equipo recordado **no** está conectado y hay otro, ¿qué hace Brinquito? | **Usar el otro** y decirlo en la línea de estado ("POCO F5 Pro no está conectado; usando Galaxy Tab S10 FE"). No cambia lo recordado. Cuando vuelve el recordado, **no** le quita el mouse al otro a mitad de uso: pasa a él la próxima vez que se corte la conexión o se elija a mano. | **Esperar al recordado** y mostrar "Conecta el POCO F5 Pro o elige otro en Equipos". Más predecible, pero si solo trajiste la tablet hay que abrir el menú cada vez. |
@@ -132,11 +134,9 @@ flowchart TD
     D -- no --> E{¿Hay algún compatible?}
     E -- sí --> U2[Usar el primero que se conectó<br/>+ aviso una vez]
     E -- no --> W1[Esperar: frase de hoy<br/>no autorizado / Android viejo / sin equipo]
-    D -- sí --> P{Pregunta 2}
-    P -- usar otro --> E2{¿Hay otro compatible?}
+    D -- sí --> E2{¿Hay otro compatible?}
     E2 -- sí --> U3[Usar el otro<br/>sin cambiar el recordado]
     E2 -- no --> W1
-    P -- esperar --> W2[Esperar al recordado]
 ```
 
 Un clic en **Equipos** cambia el recordado y corta la sesión actual, así que en la siguiente vuelta gana la rama "usar el recordado".
@@ -158,7 +158,7 @@ sequenceDiagram
     R->>A: RemoveReverseForwardAsync(tablet, tcp:4000)
 ```
 
-- **Deseados:** los puertos compartidos × los equipos destino (todos los autorizados o solo el activo, según la pregunta 1).
+- **Deseados:** los puertos compartidos × todos los equipos conectados y autorizados (pregunta 1).
 - El resultado también trae el **estado de cada puerto** para el menú: compartido en qué equipos, en conflicto, o con error.
 - "Nada escucha en la PC" (RF-E4.7) se revisa con `IPGlobalProperties.GetActiveTcpListeners()` al abrir el menú, en IPv4 e IPv6, detrás de un puerto del núcleo para poder probar la frase.
 - Al **Salir**, antes de cerrar, se quitan los `reverse` que creó Brinquito (con un límite de 1 s para no trabar el cierre).
@@ -206,7 +206,7 @@ Mismo método que los hitos anteriores: riesgo primero, pruebas antes que el có
 ### Fase E0 — Riesgo primero, con comandos a mano (unos minutos)
 
 - [ ] **TE0.1** Nombre legible. Con cada equipo conectado, en PowerShell: `adb -s SERIE shell settings get global device_name` y `adb -s SERIE shell getprop ro.product.marketname`. Anotar qué sale en el POCO y en la tablet. — **[Mharco]** (RF-E1.2, R-E1)
-- [ ] **TE0.2** Dos equipos a la vez: POCO y tablet enchufados, `adb devices` (anotar series y si sale la fantasma), y `adb -s SERIE reverse tcp:5500 tcp:5500` en cada uno; abrir `http://localhost:5500` en los dos. — **[Mharco]** (RF-E4.2, pregunta 1)
+- [ ] **TE0.2** Dos equipos a la vez: POCO y tablet enchufados, `adb devices` (anotar series y si sale la fantasma), y `adb -s SERIE reverse tcp:5500 tcp:5500` en cada uno; abrir `http://localhost:5500` en los dos. — **[Mharco]** (RF-E4.2)
 - [ ] **TE0.3** (Opcional) IPv6: arrancar un servidor solo en `::1` (por ejemplo, `python -m http.server 5600 --bind ::1`), compartirlo con `adb reverse` y ver si carga en el celular. — **[Mharco]** (R-E2)
 
 > Si TE0.2 falla con la tablet, se para y se revisa antes de programar.
@@ -214,8 +214,8 @@ Mismo método que los hitos anteriores: riesgo primero, pruebas antes que el có
 ### Fase E1 — Núcleo (TDD)
 
 Pruebas primero:
-- [ ] **TE1.1** `EquipoElegido`: recordado conectado; recordado ausente con otro compatible (las dos opciones de la pregunta 2); sin recordado con varios (el primero que se conectó y el aviso una sola vez); no autorizado y Android viejo no se eligen; la sesión actual no se corta cuando vuelve el recordado; lista vacía. — **[Claude]** (RF-E2)
-- [ ] **TE1.2** `PuertosCompartidos`: crear lo que falta; no duplicar lo que ya está igual; conflicto cuando el puerto apunta a otro lado; quitar solo lo propio; equipos destino según la pregunta 1; validación de números (0, 65536, texto); estado por puerto para el menú. — **[Claude]** (RF-E4)
+- [ ] **TE1.1** `EquipoElegido`: recordado conectado; recordado ausente con otro compatible (se usa el otro y no cambia el recordado); sin recordado con varios (el primero que se conectó y el aviso una sola vez); no autorizado y Android viejo no se eligen; la sesión actual no se corta cuando vuelve el recordado; lista vacía. — **[Claude]** (RF-E2)
+- [ ] **TE1.2** `PuertosCompartidos`: crear lo que falta; no duplicar lo que ya está igual; conflicto cuando el puerto apunta a otro lado; quitar solo lo propio; todos los equipos autorizados son destino (pregunta 1); validación de números (0, 65536, texto); estado por puerto para el menú. — **[Claude]** (RF-E4)
 - [ ] **TE1.3** `ConnectionSupervisor` con dobles: `CambiarEquipo` libera el mouse y conecta el nuevo sin esperar; publica la lista sin offline; aplica el borde del equipo; el salto no va a ninguno mientras conecta. — **[Claude]** (RF-E1, RF-E2, RF-E3)
 - [ ] **TE1.4** `CompartirLocalhost` con un doble de `IPortForwarding`: repone tras "reconexión"; un error en un equipo no para a los demás; al cerrar quita lo propio. — **[Claude]** (RF-E4.4, RF-E4.6, RF-E4.8)
 
