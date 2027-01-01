@@ -134,7 +134,8 @@ Se mencionan para que el diseño no los cierre, pero **no** se diseñan ni se co
 - **Portapapeles** compartido en ambos sentidos: ahora es el hito 3, especificado en §9.
 - **Archivos:** arrastrar un archivo de la PC al dispositivo (hito 4).
 - Conexión por **Wi-Fi** (depuración inalámbrica de Android 11+): al final del plan, después de los demás hitos (Mharco, 2026-12-30). Hasta entonces, todo por USB.
-- **Varios dispositivos** a la vez (por ejemplo, el celular a la derecha y la tablet a la izquierda).
+- **Elegir entre varios dispositivos** desde el menú, uno activo a la vez, y compartir `localhost`: hito E, en [hito-equipos.md](hito-equipos.md) (va antes del hito 4).
+- **Varios dispositivos en uso** a la vez (por ejemplo, el celular a la derecha y la tablet a la izquierda): después del hito 4 (Mharco, 2027-01-01).
 - **Volver a la PC empujando el borde** del dispositivo (ver design.md §4.4).
 - Gestos de touchpad de la laptop traducidos a gestos de Android.
 

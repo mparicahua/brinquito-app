@@ -20,3 +20,5 @@ cuesta. Un ADR **no se borra**: si una decisión cambia, se escribe uno nuevo qu
 | [0012](0012-cuando-existe-el-teclado.md) | Cuándo existe "Brinquito Teclado" en el dispositivo | Aceptada (Mharco) | 2026-12-31 |
 | [0013](0013-portapapeles-al-cruzar.md) | El portapapeles se sincroniza al cruzar | Aceptada (Mharco) | 2027-01-01 |
 | [0014](0014-mensajes-de-largo-variable.md) | Mensajes de largo variable con cabecera fija | Aceptada | 2026-12-31 |
+| [0015](0015-un-equipo-activo-a-la-vez.md) | Un equipo activo a la vez, elegido en el menú del icono | Aceptada (Mharco) | 2027-01-01 |
+| [0016](0016-compartir-localhost-con-adb-reverse.md) | Compartir `localhost` con `adb reverse` y un reconciliador | Aceptada (Mharco) | 2027-01-01 |

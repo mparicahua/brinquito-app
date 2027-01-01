@@ -50,6 +50,8 @@ flowchart LR
 | [specs/requirements.md](specs/requirements.md) | Qué tiene que hacer (hito 1 mouse, hito 2 teclado) |
 | [specs/design.md](specs/design.md) | Cómo funciona cada pieza y por qué UHID |
 | [specs/tasks.md](specs/tasks.md) | Plan por fases, con TDD |
+| [specs/hito-equipos.md](specs/hito-equipos.md) | Hito E (propuesta): elegir el equipo y compartir localhost, antes de los archivos |
+| [specs/hito4-archivos.md](specs/hito4-archivos.md) | Hito 4: pasar archivos de la PC al celular |
 | [docs/arquitectura.md](docs/arquitectura.md) | Capas, puertos y reglas |
 | [docs/adr/](docs/adr/) | Registro de decisiones |
 | [docs/estrategia-de-pruebas.md](docs/estrategia-de-pruebas.md) | Cómo se prueba cada parte |
