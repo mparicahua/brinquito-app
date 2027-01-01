@@ -18,3 +18,5 @@ cuesta. Un ADR **no se borra**: si una decisión cambia, se escribe uno nuevo qu
 | [0010](0010-xunit-v3-y-microsoft-testing-platform.md) | Pruebas de C# con xUnit v3 sobre Microsoft.Testing.Platform y coverlet | Aceptada | 2026-12-30 |
 | [0011](0011-teclado-virtual-uhid-por-posicion.md) | El teclado en Android es un teclado virtual UHID que recibe posiciones de tecla | Aceptada (Mharco) | 2026-12-31 |
 | [0012](0012-cuando-existe-el-teclado.md) | Cuándo existe "Brinquito Teclado" en el dispositivo | Aceptada (Mharco) | 2026-12-31 |
+| [0013](0013-portapapeles-al-cruzar.md) | El portapapeles se sincroniza al cruzar | Propuesta (decide Mharco) | 2026-12-31 |
+| [0014](0014-mensajes-de-largo-variable.md) | Mensajes de largo variable con cabecera fija | Propuesta | 2026-12-31 |
