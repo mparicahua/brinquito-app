@@ -14,9 +14,9 @@ Resultado: ✅ pasa, ❌ falla (con nota), ➖ no aplica, en blanco = falta.
 | PA0.4 | Video grande: aparece en la *Galería* y no se ve nada a medias mientras se copia | R-A1, RF-A3.6 | | |
 | PA0.5 | Velocidad de `adb push` con un archivo de 1 GB al azar (MB/s) | RNF-A1 | | ✅ 2027-01-01: 29.7 y 29.3 MB/s (unos 35 s) |
 | PA0.6 | **Ver medición** con el mouse en el celular, sin copia y con copia de 1 GB; ¿se siente trabado? | R-A2, RNF-A2 | | ⚠️ 2027-01-01: con copia, se trabó al inicio y luego fue bien (ver nota) |
-| PA0.7 | La tarjeta del borde acepta archivos sin mover el mouse (con `SetCursorPos`) | R-A3, RF-A1 | ➖ (no usa el celular) | |
+| PA0.7 | La tarjeta del borde acepta archivos sin mover el mouse (con `SetCursorPos`) | R-A3, RF-A1 | ➖ (no usa el celular) | ✅ 2027-01-01: aparece y dice "Recibido: 1 archivo(s)"; falta saber si hubo que mover el mouse |
 | PA0.8 | Lo mismo sin `SetCursorPos` | R-A3 | ➖ | |
-| PA0.9 | La tarjeta rechaza texto y archivos de dentro de un `.zip` | RF-A1.5 | ➖ | |
+| PA0.9 | La tarjeta rechaza texto y archivos de dentro de un `.zip` | RF-A1.5 | ➖ | Texto ✅ 2027-01-01 ("Esto no se puede mandar todavía"); `.zip` falta |
 | PA0.10 | (opcional) Aviso en el celular con `cmd notification post` | idea para después | | |
 
 PA0.7 a PA0.9 son de la laptop sola; se anotan en la columna del POCO.
@@ -68,3 +68,10 @@ Con la copia, la mediana no cambia, pero los casos lentos suben (p95 del latido 
 agrega `FrenoDeCopia` (arranque suave y menos ritmo mientras el mouse está en el celular). Parte de la traba del
 inicio puede venir también de cambiar entre PowerShell y el celular para lanzar el comando; con Brinquito no hará falta
 cambiar de ventana, así que la medición de TA4.3 lo aclarará.
+
+**2027-01-01, laptop, prueba 3.** El prototipo `zona-de-soltar.ps1` compiló y corrió en Windows PowerShell 5.1.
+Al arrastrar un archivo del escritorio al borde derecho, la tarjeta apareció pegada al borde y, al soltar, dijo
+"Recibido: 1 archivo(s)". Al arrastrar texto, la tarjeta dijo "Esto no se puede mandar todavía". Con eso, la idea de
+la zona de soltar funciona (R-A3 en buena parte despejado). Falta: la salida de la consola (tiempo hasta `DragEnter`),
+si hubo que mover el mouse hacia adentro, tres archivos y una carpeta, un archivo de dentro de un `.zip`, y la prueba
+sin `SetCursorPos`.
