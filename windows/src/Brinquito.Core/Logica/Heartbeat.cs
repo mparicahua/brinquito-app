@@ -14,6 +14,7 @@ public sealed class Heartbeat
     private readonly TimeProvider _tiempo;
     private readonly long _origen;
     private long _ultimaRespuesta;
+    private long _ultimaIdaYVuelta = -1;
 
     public Heartbeat(TimeProvider tiempo)
     {
@@ -25,6 +26,12 @@ public sealed class Heartbeat
 
     /// <summary>Latencia de ida y vuelta de cada latido.</summary>
     public LatencyStats IdaYVuelta { get; } = new();
+
+    /// <summary>
+    /// Ida y vuelta del último latido, o <c>null</c> si todavía no hay. Lo usa el freno de la copia de archivos
+    /// (hito 4, R-A2).
+    /// </summary>
+    public TimeSpan? UltimaIdaYVuelta => Interlocked.Read(ref _ultimaIdaYVuelta) is var t and >= 0 ? TimeSpan.FromTicks(t) : null;
 
     /// <summary>¿Pasó más de 1 s sin respuesta del agente?</summary>
     public bool Perdido => _tiempo.GetElapsedTime(Interlocked.Read(ref _ultimaRespuesta)) > Limite;
@@ -40,7 +47,9 @@ public sealed class Heartbeat
         Interlocked.Exchange(ref _ultimaRespuesta, _tiempo.GetTimestamp());
         if (eco.Marca <= ahora)
         {
-            IdaYVuelta.Agregar(TimeSpan.FromMicroseconds(ahora - eco.Marca));
+            var idaYVuelta = TimeSpan.FromMicroseconds(ahora - eco.Marca);
+            IdaYVuelta.Agregar(idaYVuelta);
+            Interlocked.Exchange(ref _ultimaIdaYVuelta, idaYVuelta.Ticks);
         }
     }
 
