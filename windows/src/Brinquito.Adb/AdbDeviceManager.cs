@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using AdvancedSharpAdbClient;
 using AdvancedSharpAdbClient.Models;
+using Brinquito.Core.Equipos;
 using Brinquito.Core.Modelo;
 using Brinquito.Core.Puertos;
 using AdbState = AdvancedSharpAdbClient.Models.DeviceState;
@@ -27,6 +28,7 @@ public sealed class AdbDeviceManager : IDeviceManager
     private readonly Action<string> _registro;
     private readonly AdbClient _cliente = new();
     private readonly ConcurrentDictionary<string, int?> _versiones = new();
+    private readonly ConcurrentDictionary<string, string> _nombres = new();
     private bool _servidorIniciado;
 
     /// <param name="rutaAdb">Ruta de <c>adb.exe</c> (ver <see cref="AdbLocator"/>).</param>
@@ -44,7 +46,18 @@ public sealed class AdbDeviceManager : IDeviceManager
     public async Task<IReadOnlyList<DeviceInfo>> ListDevicesAsync(CancellationToken cancellationToken)
     {
         await IniciarServidorAsync(cancellationToken).ConfigureAwait(false);
-        var dispositivos = await _cliente.GetDevicesAsync(cancellationToken).ConfigureAwait(false);
+        IEnumerable<DeviceData> dispositivos;
+        try
+        {
+            dispositivos = await _cliente.GetDevicesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Otra herramienta pudo cerrar el servidor ADB (riesgo R-E4 del hito E): la próxima vez se vuelve a iniciar.
+            _servidorIniciado = false;
+            throw;
+        }
+
         var lista = new List<DeviceInfo>();
         foreach (var d in dispositivos)
         {
@@ -56,7 +69,8 @@ public sealed class AdbDeviceManager : IDeviceManager
             };
             var version = estado == DeviceState.Ready ? await VersionAndroidAsync(d, cancellationToken).ConfigureAwait(false) : null;
             var modelo = string.IsNullOrEmpty(d.Model) ? d.Serial : d.Model.Replace('_', ' ');
-            lista.Add(new DeviceInfo(d.Serial, modelo, version, estado));
+            var nombre = estado == DeviceState.Ready ? await NombreAsync(d, modelo, cancellationToken).ConfigureAwait(false) : null;
+            lista.Add(new DeviceInfo(d.Serial, modelo, version, estado, nombre));
         }
 
         return lista;
@@ -190,6 +204,33 @@ public sealed class AdbDeviceManager : IDeviceManager
         int? version = int.TryParse(texto.Trim().Split('.')[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
         _versiones[d.Serial] = version;
         return version;
+    }
+
+    /// <summary>
+    /// Nombre legible (RF-E1.2, specs/hito-equipos.md §2.4): una sola llamada al shell por equipo, y se guarda.
+    /// </summary>
+    private async Task<string> NombreAsync(DeviceData d, string modelo, CancellationToken ct)
+    {
+        if (_nombres.TryGetValue(d.Serial, out var guardado))
+        {
+            return guardado;
+        }
+
+        var salida = await ShellAsync(ComandoNombre, d, ct).ConfigureAwait(false);
+        var nombre = NombreDesdeSalida(salida, modelo);
+        _nombres[d.Serial] = nombre;
+        _registro($"equipo {d.Serial}: {nombre} ({modelo})");
+        return nombre;
+    }
+
+    /// <summary>Pide el nombre de los ajustes y el comercial, separados por una línea <c>@@</c>.</summary>
+    internal const string ComandoNombre = "settings get global device_name 2>/dev/null; echo @@; getprop ro.product.marketname";
+
+    /// <summary>Lee la salida de <see cref="ComandoNombre"/>.</summary>
+    internal static string NombreDesdeSalida(string salida, string modelo)
+    {
+        var partes = salida.Split("@@", 2);
+        return NombreLegible.Elegir(partes[0], partes.Length > 1 ? partes[1] : null, modelo);
     }
 
     private async Task CopiarAgenteSiCambioAsync(DeviceData d, CancellationToken ct)

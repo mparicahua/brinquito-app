@@ -2,8 +2,11 @@ using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
 using Brinquito.Adb;
+using Brinquito.Core.Equipos;
+using Brinquito.Core.Localhost;
 using Brinquito.Core.Logica;
 using Brinquito.Core.Modelo;
+using Brinquito.Core.Puertos;
 using Brinquito.Core.Sesion;
 using Brinquito.Windows;
 
@@ -23,6 +26,12 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _estado = new() { Enabled = false };
     private readonly ToolStripMenuItem _pausar = new("Pausar");
     private readonly ToolStripMenuItem _avisoPortapapeles = new() { Enabled = false, Visible = false };
+    private readonly ToolStripMenuItem _equipos = new("Equipos");
+    private readonly ToolStripMenuItem _localhost = new("Compartir localhost");
+    private readonly ToolStripMenuItem _borde = new("Borde de salto");
+    private readonly BordesPorEquipo _bordes;
+    private readonly PuertosLocales _puertosLocales = new();
+    private readonly CompartirLocalhost _compartir;
     private readonly WindowsInput _entrada;
     private readonly WindowsMouse _mouse;
     private readonly WindowsDesktop _escritorio;
@@ -39,6 +48,10 @@ internal sealed class TrayApp : ApplicationContext
         _interfaz = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         Registro.Escribir($"Brinquito {Version()} inicia.");
 
+        _bordes = new BordesPorEquipo(_ajustes.Borde, _ajustes.BordePorEquipo);
+        _compartir = new CompartirLocalhost(new AdbReenvios(), TimeProvider.System, Registro.Escribir);
+        _compartir.PonerPuertos(_ajustes.Puertos.Where(p => p.Compartido).Select(p => p.Numero));
+        _compartir.EstadosCambiados += () => _interfaz.Post(_ => MostrarLocalhost(), null);
         _icono = new NotifyIcon { Icon = Iconos.SinDispositivo, Text = "Brinquito", Visible = true, ContextMenuStrip = Menu() };
         var teclado = new KeyRouter();
         _entrada = new WindowsInput(TimeProvider.System, teclado);
@@ -84,6 +97,7 @@ internal sealed class TrayApp : ApplicationContext
             _controlador.Dispose(); // primero: devuelve el mouse a la PC (RF-7.3)
             _parar.Cancel();
             _conexion.Wait(TimeSpan.FromSeconds(2));
+            QuitarReenviosPropios(); // RF-E4.6: después de parar, para que la revisión no los vuelva a crear
             _entrada.Dispose();
             _mouse.Dispose();
             _escritorio.Dispose();
@@ -94,6 +108,19 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         base.Dispose(disposing);
+    }
+
+    private void QuitarReenviosPropios()
+    {
+        using var limite = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        try
+        {
+            _compartir.QuitarLosPropiosAsync(limite.Token).Wait(TimeSpan.FromSeconds(1.5));
+        }
+        catch (AggregateException e)
+        {
+            Registro.Escribir("localhost: no pude quitar los puertos al salir: " + e.InnerException?.Message);
+        }
     }
 
     private static string Version() =>
@@ -122,9 +149,16 @@ internal sealed class TrayApp : ApplicationContext
             () => typeof(TrayApp).Assembly.GetManifestResourceStream(RecursoAgente)!,
             hash,
             Registro.Escribir);
-        _supervisor = new ConnectionSupervisor(dispositivos, _controlador, TimeProvider.System);
-        _supervisor.EstadoCambiado += Avisar;
-        await _supervisor.EjecutarAsync(ct).ConfigureAwait(false);
+        var supervisor = new ConnectionSupervisor(dispositivos, _controlador, TimeProvider.System, _bordes);
+        supervisor.Recordar(_ajustes.EquipoRecordado, _ajustes.NombreDelRecordado);
+        supervisor.EstadoCambiado += Avisar;
+        supervisor.EquiposCambiados += equipos =>
+        {
+            _compartir.PonerEquipos(equipos); // pregunta 1: los puertos van a todos los equipos conectados
+            _interfaz.Post(_ => MostrarEquipos(), null);
+        };
+        _supervisor = supervisor;
+        await Task.WhenAll(supervisor.EjecutarAsync(ct), _compartir.EjecutarAsync(ct)).ConfigureAwait(false);
     }
 
     private void Avisar(EstadoDeConexion estado)
@@ -155,6 +189,11 @@ internal sealed class TrayApp : ApplicationContext
             (_, EstadoConexion.Error or EstadoConexion.NoAutorizado or EstadoConexion.AndroidAntiguo) => (Iconos.Error, _ultimo.Mensaje),
             _ => (Iconos.SinDispositivo, _ultimo.Mensaje),
         };
+        if (_supervisor is { SerialActivo: { } activo } supervisor && modo != DeviceMode.NoDevice)
+        {
+            resumen += MenuDeEquipos.Otros(supervisor.Equipos, activo); // RF-E1.7
+        }
+
         _icono.Text = Recortar("Brinquito: " + resumen, 127);
         _estado.Text = Recortar(resumen, 120);
         _pausar.Text = modo == DeviceMode.Paused ? "Reanudar" : "Pausar";
@@ -181,21 +220,27 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add(consejo);
         menu.Items.Add(new ToolStripSeparator());
 
-        var borde = new ToolStripMenuItem("Borde de salto");
         foreach (var (nombre, valor) in new[] { ("Derecho", JumpEdge.Right), ("Izquierdo", JumpEdge.Left), ("Arriba", JumpEdge.Top), ("Abajo", JumpEdge.Bottom) })
         {
-            var item = new ToolStripMenuItem(nombre) { Checked = _ajustes.Borde == valor };
+            var item = new ToolStripMenuItem(nombre) { Checked = _ajustes.Borde == valor, Tag = valor }; // el controlador se crea después del menú
             item.Click += (_, _) =>
             {
                 _controlador.Borde = valor;
-                _ajustes.Borde = valor;
-                _ajustes.Guardar();
-                foreach (ToolStripMenuItem otro in borde.DropDownItems)
+                if (_supervisor?.SerialActivo is { } serial)
                 {
-                    otro.Checked = otro == item;
+                    _bordes.Poner(serial, valor); // RF-E3.1: el borde es de este equipo
+                    _ajustes.BordePorEquipo = new Dictionary<string, JumpEdge>(_bordes.Todos);
                 }
+                else
+                {
+                    _bordes.PorDefecto = valor; // RF-E3.2: sin equipo, es el de los equipos nuevos
+                    _ajustes.Borde = valor;
+                }
+
+                _ajustes.Guardar();
+                MostrarBorde();
             };
-            borde.DropDownItems.Add(item);
+            _borde.DropDownItems.Add(item);
         }
 
         var velocidad = new ToolStripMenuItem("Velocidad en el celular");
@@ -253,8 +298,139 @@ internal sealed class TrayApp : ApplicationContext
         var salir = new ToolStripMenuItem("Salir");
         salir.Click += (_, _) => ExitThread();
 
-        menu.Items.AddRange([borde, velocidad, portapapeles, _avisoPortapapeles, _pausar, new ToolStripSeparator(), medicion, registro, new ToolStripSeparator(), salir]);
+        _equipos.DropDownItems.Add(new ToolStripMenuItem("Ningún equipo conectado") { Enabled = false });
+        _localhost.DropDownOpening += (_, _) => MostrarLocalhost();
+        menu.Opening += (_, _) =>
+        {
+            MostrarEquipos();
+            MostrarLocalhost();
+            MostrarBorde();
+        };
+        MostrarLocalhost();
+
+        menu.Items.AddRange([_equipos, _localhost, new ToolStripSeparator(), _borde, velocidad, portapapeles, _avisoPortapapeles, _pausar, new ToolStripSeparator(), medicion, registro, new ToolStripSeparator(), salir]);
         return menu;
+    }
+
+    /// <summary>Submenú Equipos (RF-E1): uno por equipo, check en el activo; un clic cambia de equipo (RF-E2).</summary>
+    private void MostrarEquipos()
+    {
+        var supervisor = _supervisor;
+        var lineas = MenuDeEquipos.Lineas(supervisor?.Equipos ?? [], supervisor?.SerialActivo);
+        _equipos.DropDownItems.Clear();
+        foreach (var linea in lineas)
+        {
+            var item = new ToolStripMenuItem(linea.Texto) { Enabled = linea.Habilitada, Checked = linea.Marcada };
+            if (linea.Serial is { } serial && linea.Habilitada)
+            {
+                item.Click += (_, _) => ElegirEquipo(serial);
+            }
+
+            _equipos.DropDownItems.Add(item);
+        }
+    }
+
+    private void ElegirEquipo(string serial)
+    {
+        if (_supervisor is not { } supervisor)
+        {
+            return;
+        }
+
+        supervisor.CambiarEquipo(serial);
+        _ajustes.EquipoRecordado = serial;
+        _ajustes.NombreDelRecordado = supervisor.NombreDelRecordado;
+        _ajustes.Guardar();
+        Registro.Escribir("Equipo elegido: " + _ajustes.NombreDelRecordado);
+        MostrarEquipos();
+    }
+
+    /// <summary>"Borde de salto (POCO F5 Pro)" y el check del borde que se está usando (RF-E3.3).</summary>
+    private void MostrarBorde()
+    {
+        var activo = _supervisor?.Estado.Dispositivo is { } d && _supervisor.SerialActivo == d.Serial ? d.Nombre : null;
+        _borde.Text = activo is null ? "Borde de salto" : $"Borde de salto ({activo})";
+        foreach (ToolStripMenuItem item in _borde.DropDownItems)
+        {
+            item.Checked = item.Tag is JumpEdge valor && valor == _controlador.Borde;
+        }
+    }
+
+    /// <summary>Submenú Compartir localhost (RF-E4.1): puertos con check, avisos, agregar y quitar.</summary>
+    private void MostrarLocalhost()
+    {
+        _localhost.DropDownItems.Clear();
+        var estados = _compartir.Estados.ToDictionary(e => e.Puerto);
+        foreach (var guardado in _ajustes.Puertos)
+        {
+            var estado = estados.GetValueOrDefault(guardado.Numero);
+            var escucha = guardado.Compartido ? _puertosLocales.Escucha(guardado.Numero) : EscuchaEnPc.Si;
+            var item = new ToolStripMenuItem(CompartirLocalhost.TextoDelMenu(guardado.Numero, guardado.Compartido, estado, escucha))
+            {
+                Checked = guardado.Compartido,
+            };
+            item.Click += (_, _) =>
+            {
+                guardado.Compartido = !guardado.Compartido; // RF-E4.3: se queda en la lista
+                GuardarPuertos();
+            };
+            _localhost.DropDownItems.Add(item);
+            foreach (var aviso in guardado.Compartido && estado is not null ? estado.Avisos : [])
+            {
+                _localhost.DropDownItems.Add(new ToolStripMenuItem("   " + Recortar(aviso, 100)) { Enabled = false });
+            }
+        }
+
+        if (_ajustes.Puertos.Count > 0)
+        {
+            _localhost.DropDownItems.Add(new ToolStripSeparator());
+        }
+
+        var agregar = new ToolStripMenuItem("Agregar puerto…");
+        agregar.Click += (_, _) => AgregarPuerto();
+        _localhost.DropDownItems.Add(agregar);
+
+        var quitar = new ToolStripMenuItem("Quitar puerto") { Enabled = _ajustes.Puertos.Count > 0 };
+        foreach (var guardado in _ajustes.Puertos)
+        {
+            var item = new ToolStripMenuItem($"localhost:{guardado.Numero}");
+            item.Click += (_, _) =>
+            {
+                _ajustes.Puertos.Remove(guardado);
+                GuardarPuertos();
+            };
+            quitar.DropDownItems.Add(item);
+        }
+
+        _localhost.DropDownItems.Add(quitar);
+    }
+
+    private void AgregarPuerto()
+    {
+        using var ventana = new VentanaDePuerto();
+        if (ventana.ShowDialog() != DialogResult.OK)
+        {
+            return;
+        }
+
+        var existente = _ajustes.Puertos.Find(p => p.Numero == ventana.Puerto);
+        if (existente is null)
+        {
+            _ajustes.Puertos.Add(new PuertoGuardado { Numero = ventana.Puerto, Compartido = true });
+        }
+        else
+        {
+            existente.Compartido = true;
+        }
+
+        GuardarPuertos();
+    }
+
+    private void GuardarPuertos()
+    {
+        _ajustes.Guardar();
+        _compartir.PonerPuertos(_ajustes.Puertos.Where(p => p.Compartido).Select(p => p.Numero));
+        MostrarLocalhost();
     }
 
     /// <summary>Números de la tabla P4 de docs/pruebas-hito1.md (T5.3).</summary>
