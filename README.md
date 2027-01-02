@@ -9,8 +9,8 @@ Empujas el mouse contra el borde de la pantalla y el puntero "brinca" al celular
 > **En construcción.** Hito 1 (listo): el mouse cruza el borde de la pantalla, mueve el puntero del celular con
 > clics y rueda, y vuelve a la PC con `Ctrl` derecho. Hito 2 (en prueba): mientras el mouse está en el celular, lo
 > que escribes en el teclado de la PC sale en el celular. Hito 3 (en prueba): lo que copias en la PC se pega en el
-> celular al saltar, y lo que copias en el celular se pega en la PC al volver. Por ahora solo por USB; los archivos
-> y la conexión por Wi-Fi vienen después.
+> celular al saltar, y lo que copias en el celular se pega en la PC al volver. Hito 4 (en prueba): arrastras archivos
+> al borde y caen en Descargas/Brinquito del celular. Por ahora solo por USB; la conexión por Wi-Fi viene después.
 
 ## Probarlo
 
@@ -27,10 +27,14 @@ Empujas el mouse contra el borde de la pantalla y el puntero "brinca" al celular
 7. Con varios equipos enchufados (el celular y la tablet), elige en cuál trabajas en **Equipos**, en el menú del
    icono; Brinquito recuerda el último. En **Compartir localhost** anota puertos de la PC (por ejemplo, 5500 de Live
    Server) y ábrelos en el Chrome de tus equipos como `http://localhost:5500`.
+8. Para pasar archivos: arrástralos desde el Explorador hasta el borde de salto y quédate quieto un momento; aparece
+   una tarjeta "Soltar aquí". Al soltar, caen en **Descargas/Brinquito** del celular y salen en la Galería. También
+   puedes usar **Mandar archivos…** en el menú del icono.
 
 Paso a paso y lista de pruebas: [docs/probar-hito1.md](docs/probar-hito1.md) (mouse) y
 [docs/probar-hito2.md](docs/probar-hito2.md) (teclado), [docs/probar-hito3.md](docs/probar-hito3.md) (portapapeles) y
-[docs/probar-hito-equipos.md](docs/probar-hito-equipos.md) (equipos y localhost).
+[docs/probar-hito-equipos.md](docs/probar-hito-equipos.md) (equipos y localhost) y
+[docs/probar-hito4.md](docs/probar-hito4.md) (archivos).
 
 ## Cómo está hecho
 
@@ -64,6 +68,7 @@ flowchart LR
 | [docs/probar-hito2.md](docs/probar-hito2.md) | Probar el teclado (hito 2) |
 | [docs/probar-hito3.md](docs/probar-hito3.md) | Probar el portapapeles (hito 3) |
 | [docs/probar-hito-equipos.md](docs/probar-hito-equipos.md) | Probar los equipos y compartir localhost (hito E) |
+| [docs/probar-hito4.md](docs/probar-hito4.md) | Probar los archivos (hito 4) |
 | [protocolo/vectores.json](protocolo/vectores.json) | Mensajes del protocolo en bytes, compartidos por las pruebas de C# y Kotlin |
 
 ## Compilar y probar

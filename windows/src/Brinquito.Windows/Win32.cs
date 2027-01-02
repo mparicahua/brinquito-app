@@ -130,6 +130,14 @@ internal static unsafe partial class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetCursorPos(int x, int y);
 
+    // Hito 4: ver si se está arrastrando algo con el botón izquierdo.
+    public const int VK_LBUTTON = 0x01;
+    public const int VK_RBUTTON = 0x02;
+    public const int SM_SWAPBUTTON = 23;
+
+    [LibraryImport("user32.dll")]
+    public static partial short GetAsyncKeyState(int virtualKey);
+
     [LibraryImport("user32.dll")]
     public static partial IntPtr SetCursor(IntPtr cursor);
 

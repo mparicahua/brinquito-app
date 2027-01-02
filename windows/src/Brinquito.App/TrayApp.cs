@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
 using Brinquito.Adb;
+using Brinquito.Core.Archivos;
 using Brinquito.Core.Equipos;
 using Brinquito.Core.Localhost;
 using Brinquito.Core.Logica;
@@ -37,8 +38,12 @@ internal sealed class TrayApp : ApplicationContext
     private readonly WindowsDesktop _escritorio;
     private readonly WindowsClipboard _portapapeles;
     private readonly BrinquitoController _controlador;
+    private readonly ColaDeCopias _archivos;
+    private readonly VentanaZonaDeSoltar _zona;
+    private readonly VentanaDeCopia _ventanaDeCopia;
     private readonly CancellationTokenSource _parar = new();
     private readonly Task _conexion;
+    private readonly Task _copias;
     private ConnectionSupervisor? _supervisor;
     private int _cerrado;
     private EstadoDeConexion _ultimo = new(EstadoConexion.SinDispositivo, "Iniciando...");
@@ -78,7 +83,26 @@ internal sealed class TrayApp : ApplicationContext
             _interfaz.Post(_ => MostrarAvisoDelPortapapeles(aviso), null);
         };
 
+        // Hito 4: archivos de la PC al celular, por una conexión de ADB aparte del agente (specs/hito4-archivos.md §2.1).
+        var freno = new FrenoDeCopia(
+            TimeProvider.System,
+            () => _controlador.Modo == DeviceMode.OnDevice,
+            () => _supervisor?.SesionActual?.Latido.UltimaIdaYVuelta);
+        _archivos = new ColaDeCopias(new AdbArchivos(), ArchivosLocales.Abrir, freno, TimeProvider.System, Registro.Escribir);
+        _ventanaDeCopia = new VentanaDeCopia(_archivos);
+        _archivos.Empezo += _ => _interfaz.Post(_ => _ventanaDeCopia.Empezo(), null);
+        _archivos.Termino += resultado => _interfaz.Post(_ => TerminoLaCopia(resultado), null);
+        _zona = new VentanaZonaDeSoltar(
+            new VigiaDeArrastre(_escritorio, TimeProvider.System),
+            _escritorio,
+            () => _controlador.Modo != DeviceMode.OnDevice,
+            () => _controlador.Borde,
+            Destino);
+        _zona.Soltado += Mandar;
+        _zona.Empezar();
+
         _conexion = Task.Run(() => ConectarAsync(_parar.Token));
+        _copias = Task.Run(() => _archivos.EjecutarAsync(_parar.Token));
         Mostrar();
     }
 
@@ -97,6 +121,9 @@ internal sealed class TrayApp : ApplicationContext
             _controlador.Dispose(); // primero: devuelve el mouse a la PC (RF-7.3)
             _parar.Cancel();
             _conexion.Wait(TimeSpan.FromSeconds(2));
+            EsperarSinFallar(_copias); // una copia a medias se corta; su temporal se borra en la próxima (RF-A4.3)
+            _zona.Dispose();
+            _ventanaDeCopia.Dispose();
             QuitarReenviosPropios(); // RF-E4.6: después de parar, para que la revisión no los vuelva a crear
             _entrada.Dispose();
             _mouse.Dispose();
@@ -108,6 +135,73 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         base.Dispose(disposing);
+    }
+
+    private static void EsperarSinFallar(Task tarea)
+    {
+        try
+        {
+            tarea.Wait(TimeSpan.FromSeconds(2));
+        }
+        catch (AggregateException)
+        {
+            // cancelada al salir: no hay nada que hacer
+        }
+    }
+
+    /// <summary>A qué equipo irían los archivos ahora (el activo del hito E), o por qué no se puede (RF-A1.6).</summary>
+    private DestinoDeArchivos Destino()
+    {
+        if (_controlador.Modo == DeviceMode.Paused)
+        {
+            return new DestinoDeArchivos(null, TextosDeZona.EnPausa);
+        }
+
+        return EquipoActivo() is { } equipo ? new DestinoDeArchivos(equipo.Nombre, null) : new DestinoDeArchivos(null, TextosDeZona.SinEquipo);
+    }
+
+    private DeviceInfo? EquipoActivo() =>
+        _supervisor is { SerialActivo: { } serial } supervisor
+            ? supervisor.Equipos.FirstOrDefault(e => e.Serial == serial && e.State == DeviceState.Ready)
+            : null;
+
+    /// <summary>Lee del disco lo soltado o elegido y lo pone en la cola (RF-A1.3, RF-A2, RF-A6.2).</summary>
+    private void Mandar(string[] rutas)
+    {
+        if (EquipoActivo() is not { } equipo)
+        {
+            _icono.ShowBalloonTip(4000, "Brinquito", TextosDeZona.SinEquipo + ".", ToolTipIcon.Warning);
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            var (elementos, noLeidos) = ArchivosLocales.Leer(rutas);
+            _archivos.Encolar(new PedidoDeCopia(equipo.Serial, equipo.Nombre, elementos, noLeidos));
+        });
+    }
+
+    private void ElegirYMandar()
+    {
+        using var dialogo = new OpenFileDialog
+        {
+            Title = "Mandar archivos al celular",
+            Multiselect = true,
+            CheckFileExists = true,
+        };
+        if (dialogo.ShowDialog() == DialogResult.OK && dialogo.FileNames.Length > 0)
+        {
+            Mandar(dialogo.FileNames);
+        }
+    }
+
+    /// <summary>Aviso de Windows al terminar (RF-A4.4, RF-A4.5).</summary>
+    private void TerminoLaCopia(ResultadoDeCopia resultado)
+    {
+        _ventanaDeCopia.Termino();
+        var texto = resultado.Texto();
+        Registro.Escribir("archivos: " + (resultado.TodoBien ? $"llegaron {resultado.Llegaron.Count}." : texto));
+        _icono.ShowBalloonTip(5000, "Brinquito", Recortar(texto, 250), resultado.TodoBien ? ToolTipIcon.Info : ToolTipIcon.Warning);
     }
 
     private void QuitarReenviosPropios()
@@ -295,6 +389,10 @@ internal sealed class TrayApp : ApplicationContext
             }
         };
 
+        // RF-A2 (decidido por Mharco, pregunta 4): además del arrastre al borde.
+        var mandarArchivos = new ToolStripMenuItem("Mandar archivos…");
+        mandarArchivos.Click += (_, _) => ElegirYMandar();
+
         var salir = new ToolStripMenuItem("Salir");
         salir.Click += (_, _) => ExitThread();
 
@@ -308,7 +406,8 @@ internal sealed class TrayApp : ApplicationContext
         };
         MostrarLocalhost();
 
-        menu.Items.AddRange([_equipos, _localhost, new ToolStripSeparator(), _borde, velocidad, portapapeles, _avisoPortapapeles, _pausar, new ToolStripSeparator(), medicion, registro, new ToolStripSeparator(), salir]);
+        menu.Opening += (_, _) => mandarArchivos.Enabled = EquipoActivo() is not null;
+        menu.Items.AddRange([_equipos, _localhost, mandarArchivos, new ToolStripSeparator(), _borde, velocidad, portapapeles, _avisoPortapapeles, _pausar, new ToolStripSeparator(), medicion, registro, new ToolStripSeparator(), salir]);
         return menu;
     }
 

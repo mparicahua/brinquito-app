@@ -1,6 +1,6 @@
 # Probar el hito 4 (archivos)
 
-> Por ahora solo trae la **prueba rápida** (fase A0 de [specs/hito4-archivos.md](../specs/hito4-archivos.md)), que se hace a mano **antes** de programar, como se hizo con el puntero UHID y con el teclado. La guía completa de la app llega con la fase A4.
+> §1 es la **prueba rápida** (fase A0 de [specs/hito4-archivos.md](../specs/hito4-archivos.md)), que se hizo a mano antes de programar (resultados en [pruebas-hito4.md](pruebas-hito4.md)). **§2 es la prueba de Brinquito con los archivos** (fase A4).
 
 Lo que se quiere saber:
 
@@ -174,3 +174,50 @@ $foto2 = "C:\Users\TU_USUARIO\Pictures\otra-foto.jpg"
 ```
 
 **Qué mandar:** si apareció un aviso en el POCO, o el error que dio.
+
+---
+
+## 2. Probar Brinquito con los archivos (fase A4)
+
+Baja el artefacto **Brinquito** del CI de este PR, descomprímelo y abre `Brinquito.exe` (ciérralo antes si ya estaba
+abierto). Conecta el POCO y espera a que el icono se ponga turquesa. Con dos equipos, los archivos van al que está
+marcado en **Equipos**. Anota cada resultado en la tabla PA1 de [pruebas-hito4.md](pruebas-hito4.md).
+
+### 2.1 Arrastrar al borde
+
+1. En el Explorador agarra **una foto** y llévala hasta el borde de salto (el derecho, si no lo cambiaste). Quédate
+   quieto con el botón presionado: aparece la tarjeta "Soltar aquí para mandar al POCO F5 Pro" y, encima, "Soltar
+   para mandar 1 archivo al POCO F5 Pro". Suelta.
+2. Sale un aviso de Windows: "Llegó foto.jpg a Descargas/Brinquito en el POCO F5 Pro.". En el POCO, abre *Archivos* →
+   *Descargas* → *Brinquito* y la *Galería*: la foto tiene que estar, con su fecha original.
+3. Repite con **20 fotos** a la vez, con **una carpeta** que tenga subcarpetas, y con una foto que ya mandaste
+   (tiene que llegar como `foto (1).jpg`, sin pisar la otra).
+4. Un nombre raro: renombra un archivo a `año 2026 🎉 l'examen.txt` y mándalo.
+5. Arrastra un **texto** seleccionado de una página hasta el borde: la tarjeta dice "Esto no se puede mandar todavía"
+   y no pasa nada al soltar.
+6. Mueve una ventana arrastrándola por su barra de título hasta el borde: la tarjeta puede aparecer un momento y se
+   esconde sola al soltar (no pasa nada más).
+
+### 2.2 Archivos grandes, cancelar y cortes
+
+1. Manda un **video grande** (1 GB o más; si tienes uno de más de 4 GB, mejor). A los segundos aparece la ventana
+   "Brinquito: mandando archivos" abajo a la derecha, con el avance, la velocidad y el tiempo que falta.
+2. Mientras copia, **brinca al celular** y usa el mouse unos segundos. ¿Se siente trabado? Al final abre **Ver
+   medición** y anota los números. Anota también la velocidad que mostraba la ventana.
+3. Manda otro video grande y presiona **Cancelar** a la mitad: el aviso dice "Cancelaste la copia…" y en
+   *Descargas/Brinquito* no queda nada a medias.
+4. Manda otro y **desconecta el cable** a la mitad: el aviso dice qué archivo no llegó y por qué. Vuelve a conectar y
+   manda algo chico: el archivo a medias de antes se borra solo.
+5. Mientras un video se copia, suelta **otra foto**: la ventana dice "Y 1 envío(s) más esperando" y la foto llega
+   después.
+
+### 2.3 Menú y casos sin equipo
+
+1. **Mandar archivos…** en el menú del icono: elige varios archivos y tienen que llegar igual.
+2. Con Brinquito en **Pausa**, arrastra un archivo al borde: la tarjeta dice "Brinquito está en pausa" y no lo acepta.
+3. Sin ningún equipo conectado: la tarjeta dice "Conecta el celular para mandarle archivos" y **Mandar archivos…**
+   aparece apagado.
+4. Con la tablet también: manda una foto y mira que salga en la *Galería* de Samsung.
+
+**Qué mandar:** lo que falló y el registro (**Abrir el registro** en el menú del icono). El registro anota cuántos
+archivos y cuánto pesan, y los errores; no guarda el contenido de los archivos.
