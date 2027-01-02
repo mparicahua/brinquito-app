@@ -4,7 +4,7 @@ Guía para las tareas **TE0 y TE3** de [specs/hito-equipos.md](../specs/hito-equ
 Responde: **¿puedo tener el POCO y la tablet enchufados, elegir en cuál trabajo desde el menú del icono, y abrir mi
 página de `localhost` en los dos?**
 
-Toma unos 15 minutos. Lo que necesitas es lo mismo que en el hito 1 ([probar-hito1.md](probar-hito1.md) §1): la
+Toma unos 15 minutos. Los resultados van en [pruebas-hito-equipos.md](pruebas-hito-equipos.md). Lo que necesitas es lo mismo que en el hito 1 ([probar-hito1.md](probar-hito1.md) §1): la
 laptop, los equipos con depuración USB, Platform-Tools en `C:\platform-tools` y el artefacto **Brinquito** del CI de
 este PR. Si hoy solo tienes el POCO, haz lo que se pueda con uno y deja lo de dos equipos para cuando tengas la tablet.
 
