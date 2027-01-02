@@ -111,7 +111,7 @@
 | Qué pasa con el puntero al llegar al borde arrastrando | **No brinca**; se queda en la PC y aparece la zona. | Android no puede recibir un "soltar" desde un mouse virtual, así que brincar con el archivo agarrado no llevaría a nada. RF-3.3 se queda como está. | Brincar al celular con el archivo y soltarlo allí (necesita una app en el celular). |
 | Por dónde viaja el archivo | **Servicio de sincronización de ADB** (`SyncService.PushAsync` de AdvancedSharpAdbClient, lo mismo que `adb push`), en una conexión aparte del canal del agente. | Es la forma más rápida y probada de copiar por ADB, ya se usa para copiar el agente (§5.1 de design.md), reporta avance y no exige cambiar el agente ni el protocolo. En una conexión aparte, un archivo de 2 GB no frena los mensajes del mouse (por el socket del agente quedarían en fila detrás del archivo). | Mandarlo por el socket del agente con mensajes propios (frena el mouse y el teclado, obliga a escribir control de flujo y no gana nada). Lanzar `adb.exe push` (no se puede leer el avance de forma fiable y es otro proceso). |
 | Comandos en el celular | `mkdir -p`, `df`, `ls`, `mv`, `rm -f` por `ExecuteRemoteCommandAsync`, con los nombres siempre entre comillas simples escapadas por una función probada con TDD. | Nombres con espacios, comillas, `ñ` o emojis no deben romper el comando ni ejecutar nada. | — |
-| Que aparezca en la Galería | Desde Android 11, el almacenamiento compartido pasa por MediaProvider, que registra los archivos que se crean o renombran allí. Se copia con nombre oculto y se renombra al final (RF-A3.6), así la Galería registra el archivo ya completo. **Hay que verificarlo en el POCO (TA0.2).** Si no aparece solo, se agrega un paso que pida a Android revisar el archivo (el comando exacto se elige en esa prueba). | Sin app instalada no se puede llamar a `MediaScannerConnection`. | — |
+| Que aparezca en la Galería | Desde Android 11, el almacenamiento compartido pasa por MediaProvider, que registra los archivos que se crean o renombran allí. Se copia con nombre oculto y se renombra al final (RF-A3.6), así la Galería registra el archivo ya completo. **En la Galaxy Tab S10 FE no apareció solo (2027-01-01, PA0.2).** Por eso, después de renombrar, `AdbArchivos` pide a MediaStore que registre cada archivo, con el primero de estos que funcione en el equipo: (1) `content call --uri content://media --method scan_file --arg <ruta>`, (2) `am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE --receiver-include-background -d file://<ruta>`, (3) `content call --uri content://media --method scan_volume --arg external_primary` una vez al final del lote. Rutas siempre como `/storage/emulated/0/...`, no `/sdcard/...`. En la Galaxy Tab S10 FE funcionó el (1); en el POCO la foto salió sola, sin pedir nada (2027-01-01). Se pide **siempre**, porque no estorba donde no hace falta y no hay forma barata de saber de antemano si el equipo registra solo. Todas las rutas del celular (copia, `mv`, `scan_file`) usan `/storage/emulated/0/...`. | Sin app instalada no se puede llamar a `MediaScannerConnection`. | — |
 | Cambios en el agente o el protocolo | **Ninguno.** | El hito 4 no toca el agente ni `protocolo/vectores.json`, así no choca con el hito 3 (que probablemente suba la versión del protocolo). | — |
 
 ### 2.2 Componentes nuevos
@@ -121,10 +121,11 @@
 | `PlanDeCopia` | Core | Dada la lista de rutas soltadas (archivos y carpetas, con tamaños) y los nombres que ya hay en el destino, arma la lista de copias: ruta local → ruta remota final y temporal (`.nombre.ext.brinquito`), carpetas a crear, colisiones resueltas con `(1)`, `(2)`, total de bytes. Lógica pura. | RF-A3.4, RF-A3.5, RF-A3.6, RF-A5.2 |
 | `AvanceDeCopia` | Core | Junta el avance de cada archivo en un avance total; calcula velocidad (promedio móvil de 3 s) y tiempo restante. Reloj inyectable. | RF-A4.1 |
 | `ColaDeCopias` | Core | Una copia a la vez; las nuevas esperan en orden; cancelar detiene la actual y descarta su archivo temporal. | RF-A4.3, RF-A6.2 |
+| `FrenoDeCopia` | Core | Decide cuántos bytes puede mandar la copia en cada tramo de 10 ms. Arranque suave: los primeros 2 s sube de a poco hasta la velocidad completa. Mientras el mouse está en el dispositivo, si el latido (RNF-3) pasa de 8 ms, baja el ritmo a la mitad y lo vuelve a subir cuando el latido se normaliza; con el mouse en la PC, copia a toda velocidad. Lógica pura, con reloj falso y latidos falsos. | RNF-A1, RNF-A2 |
 | `ComandoRemoto` | Core | Arma los comandos de shell con nombres escapados (`'` → `'\''`) y lee la salida de `df` y `ls`. | RNF-A5 |
 | `ZonaDeSoltar` (estado) | Core | Máquina de estados de la tarjeta: `Oculta`, `Visible` (empuje con botón presionado), `Acepta`, `Rechaza(motivo)`, `Soltado`. Decide qué texto mostrar. | RF-A1 |
 | `IArchivosDelDispositivo` | Core (puerto) | Espacio libre, nombres en una carpeta, crear carpeta, copiar con avance y cancelación, renombrar, borrar, pedir revisión de medios. | RF-A3, RF-A5 |
-| `AdbArchivos` | Adb | Implementa el puerto con `SyncService.PushAsync` (avance por `Action<SyncProgressChangedEventArgs>`, fecha de modificación del archivo local como `timestamp`) y comandos de shell. | RF-A3, RF-A4 |
+| `AdbArchivos` | Adb | Implementa el puerto con `SyncService.PushAsync` (leyendo el archivo a través de un `Stream` que consulta a `FrenoDeCopia` antes de entregar cada bloque) (avance por `Action<SyncProgressChangedEventArgs>`, fecha de modificación del archivo local como `timestamp`) y comandos de shell. | RF-A3, RF-A4 |
 | `VentanaZonaDeSoltar` | Windows | Ventana sin borde, siempre encima, que no roba el foco (`WS_EX_NOACTIVATE`), con `AllowDrop`. En `DragEnter` mira si trae `DataFormats.FileDrop`; en `DragDrop` entrega las rutas. | RF-A1 |
 | `VigiaDeArrastre` | Windows | Usa el gancho `WH_MOUSE_LL` que ya existe: con el botón izquierdo abajo, pasa el empuje contra el borde al `EdgeDetector` (en un modo "arrastre" que no hace saltar) y avisa a `ZonaDeSoltar`. | RF-A1.1, RF-A1.7 |
 | `VentanaDeCopia` | App | Avance, Cancelar y avisos de Windows al terminar. **Mandar archivos…** en el menú (RF-A2). | RF-A2, RF-A4 |
@@ -191,8 +192,8 @@ stateDiagram-v2
 
 | ID | Riesgo | Impacto | Qué se hace |
 |----|--------|---------|-------------|
-| R-A1 | HyperOS no muestra en la Galería lo que llega por `adb push` | Las fotos no aparecen hasta reiniciar o abrir *Archivos* | TA0.2 lo prueba primero con comandos a mano. Si pasa, se busca el comando que pida la revisión del archivo. |
-| R-A2 | La copia ocupa el USB y el mouse se siente trabado | Se rompe "Fluido o nada" | TA0.3 lo mide con la medición del hito 1. Si sube mucho, la copia se hace en bloques con pausas cortas mientras el mouse está en el celular. |
+| R-A1 | La Galería no muestra lo que llega por `adb push` (**confirmado en la tablet Samsung, 2027-01-01**) | Las fotos no aparecen en la Galería | Pedir el registro en MediaStore después de cada archivo (§2.1). En Samsung hace falta `scan_file` y funciona; en HyperOS salió sola (PA0.2 y PA0.2b, 2027-01-01). Se pide siempre. |
+| R-A2 | La copia ocupa el USB y el mouse se siente trabado (**en parte confirmado en el POCO, 2027-01-01**: con `adb push` de 1 GB el mouse se trabó al inicio de la copia y luego fue bien; p95 de los envíos subió de 18 a 28 ms) | Se rompe "Fluido o nada" al empezar cada copia | `FrenoDeCopia`: arranque suave en los primeros 2 s y ritmo más bajo mientras el mouse esté en el celular y el latido suba. Con eso la copia tarda algo más solo cuando se usa el mouse en el celular. Se vuelve a medir en TA4.3. |
 | R-A3 | El Explorador no manda `DragEnter` a una ventana que aparece debajo del puntero quieto | La tarjeta no acepta nada | TA0.4 prueba el `SetCursorPos`. Plan B: la tarjeta aparece un poco antes del borde (a 40 px) para que el puntero entre moviéndose. |
 | R-A4 | Archivos de más de 4 GB fallan en la biblioteca de ADB | No se pueden pasar videos largos | TA4.2 prueba un archivo de 5 GB. El protocolo de sincronización de ADB no manda el tamaño, así que no debería haber límite. |
 
@@ -203,6 +204,9 @@ stateDiagram-v2
 3. AdvancedSharpAdbClient, `ISyncService.Push` con `Action<SyncProgressChangedEventArgs>`: <https://github.com/SharpAdb/AdvancedSharpAdbClient>
 4. Android, acceso a archivos de medios en el almacenamiento compartido (MediaStore): <https://developer.android.com/training/data-storage/shared/media>
 5. Android, módulo MediaProvider: <https://source.android.com/docs/core/media/media-provider>
+6. Pedir a MediaStore que revise todo el almacenamiento con `content call … scan_volume` desde ADB (probado en un emulador reciente): <https://qiita.com/st_n/items/c8586bb952d32c53e107>
+7. ADB Explorer: el aviso `MEDIA_SCANNER_SCAN_FILE` funcionó desde ADB en Android 11 con rutas `/storage/emulated/0/...` y no con `/sdcard/...`: <https://github.com/Alex4SSB/ADB-Explorer/issues/234>
+8. scrcpy: fotos copiadas por ADB que no salen en la galería del fabricante: <https://github.com/Genymobile/scrcpy/issues/6200>
 
 ---
 
@@ -213,7 +217,7 @@ stateDiagram-v2
 ### Fase A0 — Riesgo primero, con comandos a mano
 
 - [x] **TA0.1** Guía [docs/probar-hito4.md](../docs/probar-hito4.md) §1 con los comandos para la prueba rápida. — **[Claude]**
-- [ ] **TA0.2** Copiar una foto y un video al POCO con `adb push` a `/sdcard/Download/Brinquito/` (con nombre oculto y luego `adb shell mv` al nombre final) y mirar si aparecen en *Archivos* y en la *Galería* de HyperOS, y cuánto tardan. — **[Mharco]** (RF-A3.2, R-A1)
+- [ ] **TA0.2** Copiar una foto y un video al POCO con `adb push` a `/sdcard/Download/Brinquito/` (con nombre oculto y luego `adb shell mv` al nombre final) y mirar si aparecen en *Archivos* y en la *Galería* de HyperOS, y cuánto tardan. — **[Mharco]** (RF-A3.2, R-A1). Resultados en [docs/pruebas-hito4.md](../docs/pruebas-hito4.md); 2027-01-01 en la tablet: llega a Archivos con su fecha, falta Galería y POCO.
 - [ ] **TA0.3** Con Brinquito conectado y el mouse en el celular, copiar un archivo de 1 GB con `adb push` y mover el mouse; anotar **Ver medición** y si se siente trabado. Anotar también la velocidad que da `adb push`. — **[Mharco]** (RNF-A1, RNF-A2, R-A2)
 - [ ] **TA0.4** Prototipo de la zona de soltar (hecho, **[Claude]**: [`docs/prototipos/zona-de-soltar.ps1`](../docs/prototipos/zona-de-soltar.ps1), se corre con PowerShell sin compilar nada): arrastrar un archivo del Explorador al borde derecho y ver si la tarjeta lo acepta sin mover el mouse hacia adentro. — **[Mharco]** prueba en la laptop. (RF-A1, R-A3)
 - [ ] **TA0.5** (opcional) Ver si `adb shell cmd notification post` muestra un aviso en el POCO, para un "llegó" en el celular más adelante. — **[Mharco]**
@@ -224,7 +228,7 @@ stateDiagram-v2
 
 Pruebas primero:
 - [ ] **TA1.1** Pruebas de `PlanDeCopia` y `ComandoRemoto` (lista de §2.5). — **[Claude]** (RF-A3, RNF-A5)
-- [ ] **TA1.2** Pruebas de `AvanceDeCopia` y `ColaDeCopias` con reloj y puerto falsos. — **[Claude]** (RF-A4, RF-A6, RF-A7)
+- [ ] **TA1.2** Pruebas de `AvanceDeCopia`, `ColaDeCopias` y `FrenoDeCopia` con reloj, latidos y puerto falsos. — **[Claude]** (RF-A4, RF-A6, RF-A7)
 - [ ] **TA1.3** Pruebas de `ZonaDeSoltar`. — **[Claude]** (RF-A1)
 
 Código:

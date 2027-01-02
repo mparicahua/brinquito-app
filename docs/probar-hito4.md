@@ -11,7 +11,15 @@ Lo que se quiere saber:
 | 3 | ¿El Explorador acepta una tarjeta "Soltar aquí" que aparece en el borde, debajo del puntero quieto? | R-A3 |
 | 4 (opcional) | ¿Se puede mostrar un aviso en el celular desde ADB? | Idea para después |
 
-Necesitas la laptop, el POCO conectado por USB con la depuración USB activada y `adb` en PowerShell (el mismo de las pruebas anteriores). Cada prueba toma unos minutos y se pueden hacer en cualquier orden.
+Necesitas la laptop y el celular o la tablet conectado por USB con la depuración USB activada. Cada prueba toma unos minutos y se pueden hacer en cualquier orden. Los resultados se anotan en [pruebas-hito4.md](pruebas-hito4.md).
+
+**Antes de empezar**, en cada ventana de PowerShell nueva. `adb` no está en el `PATH` de la laptop y a veces aparece una conexión vieja `127.0.0.1:5037` sin uso, así que los comandos usan la ruta completa y eligen el equipo con `-s`:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb devices                # para ver la serie de cada equipo conectado
+$equipo = "35c3c100"          # POCO F5 Pro; para la Galaxy Tab S10 FE: "R5GL605977X"
+```
 
 ---
 
@@ -21,9 +29,9 @@ Necesitas la laptop, el POCO conectado por USB con la depuración USB activada y
 
    ```powershell
    $foto = "C:\Users\TU_USUARIO\Pictures\alguna-foto.jpg"
-   adb shell mkdir -p /sdcard/Download/Brinquito
-   adb push $foto /sdcard/Download/Brinquito/.prueba-foto.jpg.brinquito
-   adb shell mv /sdcard/Download/Brinquito/.prueba-foto.jpg.brinquito /sdcard/Download/Brinquito/prueba-foto.jpg
+   & $adb -s $equipo shell mkdir -p /sdcard/Download/Brinquito
+   & $adb -s $equipo push $foto /sdcard/Download/Brinquito/.prueba-foto.jpg.brinquito
+   & $adb -s $equipo shell mv /sdcard/Download/Brinquito/.prueba-foto.jpg.brinquito /sdcard/Download/Brinquito/prueba-foto.jpg
    ```
 
    Así es como lo hará Brinquito: copia con un nombre oculto y lo renombra al terminar.
@@ -37,24 +45,50 @@ Necesitas la laptop, el POCO conectado por USB con la depuración USB activada y
 
    ```powershell
    $video = "C:\Users\TU_USUARIO\Videos\algun-video.mp4"
-   adb push $video /sdcard/Download/Brinquito/.prueba-video.mp4.brinquito
-   adb shell mv /sdcard/Download/Brinquito/.prueba-video.mp4.brinquito /sdcard/Download/Brinquito/prueba-video.mp4
+   & $adb -s $equipo push $video /sdcard/Download/Brinquito/.prueba-video.mp4.brinquito
+   & $adb -s $equipo shell mv /sdcard/Download/Brinquito/.prueba-video.mp4.brinquito /sdcard/Download/Brinquito/prueba-video.mp4
    ```
 
 4. Fecha que quedó en el celular (para comparar con la de la PC):
 
    ```powershell
-   adb shell stat -c %y /sdcard/Download/Brinquito/prueba-foto.jpg
+   & $adb -s $equipo shell stat -c %y /sdcard/Download/Brinquito/prueba-foto.jpg
    (Get-Item $foto).LastWriteTime
    ```
 
 5. Limpiar:
 
    ```powershell
-   adb shell rm -r /sdcard/Download/Brinquito
+   & $adb -s $equipo shell rm -r /sdcard/Download/Brinquito
    ```
 
 **Qué mandar:** si aparecieron en *Archivos* y en la *Galería*, cuánto tardaron, si la fecha es la original y si se vio algo a medias.
+
+### 1b. Si la foto no sale en la Galería
+
+Android tiene una lista de fotos y videos (MediaStore) que es lo que leen las galerías. Si la foto está en *Archivos* pero no en la *Galería*, es que no entró a esa lista. Prueba estos comandos **en este orden**, y después de cada uno abre la *Galería* (ciérrala del todo antes, desde Recientes) y mira si apareció `prueba-foto`. En cuanto uno funcione, para y anota cuál fue. Cambia la extensión si tu foto era `.png`:
+
+```powershell
+$ruta = "/storage/emulated/0/Download/Brinquito/prueba-foto.jpg"
+
+# A. Pedir que registre solo ese archivo
+& $adb -s $equipo shell content call --uri content://media --method scan_file --arg $ruta
+
+# B. El aviso antiguo de "archivo nuevo"
+& $adb -s $equipo shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE --receiver-include-background -d "file://$ruta"
+
+# C. Revisar todo el almacenamiento (más lento; solo si A y B no funcionaron)
+& $adb -s $equipo shell content call --uri content://media --method scan_volume --arg external_primary
+```
+
+Después, una prueba de control para saber si el nombre oculto tiene que ver: copia **otra** foto directo con su nombre final, sin el paso del nombre oculto, y sin ninguno de los comandos de arriba. ¿Sale en la *Galería*?
+
+```powershell
+$foto2 = "C:\Users\TU_USUARIO\Pictures\otra-foto.jpg"
+& $adb -s $equipo push $foto2 /sdcard/Download/Brinquito/control-foto.jpg
+```
+
+**Qué mandar:** cuál de A, B o C hizo aparecer la foto (o si ninguno), lo que respondió cada comando, y si `control-foto` salió sola.
 
 ---
 
@@ -74,7 +108,7 @@ Necesitas la laptop, el POCO conectado por USB con la depuración USB activada y
 2. **Velocidad de ADB solo:** con Brinquito cerrado,
 
    ```powershell
-   adb push $archivo /sdcard/Download/
+   & $adb -s $equipo push $archivo /sdcard/Download/
    ```
 
    Al final `adb` dice algo como `1 file pushed. 38.2 MB/s`. Anota ese número.
@@ -84,7 +118,7 @@ Necesitas la laptop, el POCO conectado por USB con la depuración USB activada y
 4. Ahora deja el mouse en el celular, en la PowerShell corre otra vez la copia y, mientras dura, mueve el mouse en círculos en el celular. Para escribir el comando, vuelve primero a la PC con `Ctrl` derecho; luego presiona Enter y brinca otra vez al celular enseguida.
 
    ```powershell
-   adb push $archivo /sdcard/Download/
+   & $adb -s $equipo push $archivo /sdcard/Download/
    ```
 
    Al terminar, abre **Ver medición** otra vez y anota los números. ¿Se sintió trabado?
@@ -92,7 +126,7 @@ Necesitas la laptop, el POCO conectado por USB con la depuración USB activada y
 5. Limpiar:
 
    ```powershell
-   adb shell rm /sdcard/Download/brinquito-prueba-1gb.bin
+   & $adb -s $equipo shell rm /sdcard/Download/brinquito-prueba-1gb.bin
    Remove-Item $archivo
    ```
 
@@ -136,7 +170,7 @@ Necesitas la laptop, el POCO conectado por USB con la depuración USB activada y
 ## Prueba 4 (opcional): aviso en el celular
 
 ```powershell
-adb shell cmd notification post -S bigtext -t Brinquito prueba "'Llegó prueba-foto.jpg'"
+& $adb -s $equipo shell cmd notification post -S bigtext -t Brinquito prueba "'Llegó prueba-foto.jpg'"
 ```
 
 **Qué mandar:** si apareció un aviso en el POCO, o el error que dio.
