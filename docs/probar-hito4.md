@@ -64,6 +64,32 @@ $equipo = "35c3c100"          # POCO F5 Pro; para la Galaxy Tab S10 FE: "R5GL605
 
 **Qué mandar:** si aparecieron en *Archivos* y en la *Galería*, cuánto tardaron, si la fecha es la original y si se vio algo a medias.
 
+### 1b. Si la foto no sale en la Galería
+
+Android tiene una lista de fotos y videos (MediaStore) que es lo que leen las galerías. Si la foto está en *Archivos* pero no en la *Galería*, es que no entró a esa lista. Prueba estos comandos **en este orden**, y después de cada uno abre la *Galería* (ciérrala del todo antes, desde Recientes) y mira si apareció `prueba-foto`. En cuanto uno funcione, para y anota cuál fue. Cambia la extensión si tu foto era `.png`:
+
+```powershell
+$ruta = "/storage/emulated/0/Download/Brinquito/prueba-foto.jpg"
+
+# A. Pedir que registre solo ese archivo
+& $adb -s $equipo shell content call --uri content://media --method scan_file --arg $ruta
+
+# B. El aviso antiguo de "archivo nuevo"
+& $adb -s $equipo shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE --receiver-include-background -d "file://$ruta"
+
+# C. Revisar todo el almacenamiento (más lento; solo si A y B no funcionaron)
+& $adb -s $equipo shell content call --uri content://media --method scan_volume --arg external_primary
+```
+
+Después, una prueba de control para saber si el nombre oculto tiene que ver: copia **otra** foto directo con su nombre final, sin el paso del nombre oculto, y sin ninguno de los comandos de arriba. ¿Sale en la *Galería*?
+
+```powershell
+$foto2 = "C:\Users\TU_USUARIO\Pictures\otra-foto.jpg"
+& $adb -s $equipo push $foto2 /sdcard/Download/Brinquito/control-foto.jpg
+```
+
+**Qué mandar:** cuál de A, B o C hizo aparecer la foto (o si ninguno), lo que respondió cada comando, y si `control-foto` salió sola.
+
 ---
 
 ## Prueba 2: ¿se traba el mouse durante una copia grande?

@@ -8,7 +8,8 @@ Resultado: ✅ pasa, ❌ falla (con nota), ➖ no aplica, en blanco = falta.
 | # | Prueba | Riesgo / requisito | Tablet (Galaxy Tab S10 FE) | POCO (HyperOS) |
 |---|--------|--------------------|----------------------------|----------------|
 | PA0.1 | Foto copiada con nombre oculto y renombrada aparece en *Archivos* → *Download/Brinquito* | RF-A3.1, RF-A3.6 | ✅ 2027-01-01 | |
-| PA0.2 | La foto aparece en la *Galería* y cuánto tarda | R-A1, RF-A3.2 | | |
+| PA0.2 | La foto aparece en la *Galería* y cuánto tarda | R-A1, RF-A3.2 | ❌ 2027-01-01 (ver nota) | |
+| PA0.2b | Pedir a Android que registre la foto (§1b de la guía): cuál comando la hace salir en la *Galería* | R-A1 | | |
 | PA0.3 | La foto conserva su fecha de modificación | RF-A3.3 | ✅ 2027-01-01 | |
 | PA0.4 | Video grande: aparece en la *Galería* y no se ve nada a medias mientras se copia | R-A1, RF-A3.6 | | |
 | PA0.5 | Velocidad de `adb push` con un archivo de 1 GB al azar (MB/s) | RNF-A1 | | |
@@ -26,8 +27,10 @@ PA0.7 a PA0.9 son de la laptop sola; se anotan en la columna del POCO.
 `mv` al nombre final y la foto apareció en *Archivos* → *Almacenamiento interno/Download/Brinquito/prueba-foto.png*.
 La fecha quedó igual a la de la PC (`stat` en el celular: 2026-08-16 21:08:43 −05:00; `LastWriteTime` en la PC:
 16 de agosto de 2026 21:08:43), así que `adb push` ya conserva la fecha sin hacer nada más. `adb` dijo 46.4 MB/s, pero con un
-archivo tan chico (8 ms) ese número no sirve para medir velocidad; para eso está PA0.5. Falta saber si salió en la
-*Galería*, y repetir en el POCO, que es donde está el riesgo de HyperOS.
+archivo tan chico (8 ms) ese número no sirve para medir velocidad; para eso está PA0.5. **La foto no salió en la *Galería*** de la tablet, aunque sí está en el dispositivo (Mharco, 2027-01-01). Se confirma
+el riesgo R-A1 también en Samsung: lo que copia `adb push` no siempre queda registrado en MediaStore, que es la lista
+que leen las galerías. Siguiente paso: probar a mano los comandos que piden a Android registrar un archivo (§1b de la
+guía, PA0.2b). Falta repetir todo en el POCO.
 
 En la laptop, `adb` no está en el `PATH` y aparece una conexión vieja `127.0.0.1:5037` sin uso; por eso la guía usa
 la ruta completa de `adb.exe` y `-s` con la serie del equipo.
