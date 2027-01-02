@@ -1,6 +1,7 @@
 using Brinquito.Core.Logica;
 using Brinquito.Core.Modelo;
 using Brinquito.Core.Protocolo;
+using Brinquito.Core.Puertos;
 using Brinquito.Core.Tests.Dobles;
 using Microsoft.Extensions.Time.Testing;
 
@@ -354,5 +355,63 @@ public sealed class BrinquitoControllerTests : IDisposable
         c.Dispose();
 
         Assert.False(local.TieneSuscriptores);
+    }
+
+    [Fact]
+    public void ModoYBordeSinEsperarSiguenAlModoYAlBorde()
+    {
+        Assert.Equal(DeviceMode.NoDevice, _c.ModoSinEsperar);
+        Assert.Equal(JumpEdge.Right, _c.BordeSinEsperar);
+
+        _c.ConectarAgente(_agente);
+        Assert.Equal(DeviceMode.Ready, _c.ModoSinEsperar);
+        Empujar();
+        Assert.Equal(DeviceMode.OnDevice, _c.ModoSinEsperar);
+        _c.Borde = JumpEdge.Left;
+        Assert.Equal(JumpEdge.Left, _c.BordeSinEsperar);
+        _c.Pausar();
+        Assert.Equal(DeviceMode.Paused, _c.ModoSinEsperar);
+    }
+
+    [Fact]
+    public async Task LeerModoYBordeSinEsperarNoSeTrabaMientrasOtroHiloTieneElCandado()
+    {
+        // La tarjeta del borde (hito 4) los lee cada 30 ms en el hilo que también recibe el mouse y el teclado.
+        var ct = TestContext.Current.CancellationToken;
+        using var soltar = new ManualResetEventSlim();
+        using var capturando = new ManualResetEventSlim();
+        var mouse = new MouseQueEspera(capturando, soltar);
+        using var c = new BrinquitoController(_entrada, mouse, EscritorioFijo.Uno1920x1080, _tiempo);
+        c.ConectarAgente(_agente);
+
+        var salto = Task.Run(() => Empujar(), ct); // toma el candado y se queda en Capture
+        Assert.True(capturando.Wait(TimeSpan.FromSeconds(5), ct));
+        var conCandado = Task.Run(() => c.Modo, ct);
+
+        Assert.Equal(DeviceMode.OnDevice, c.ModoSinEsperar);
+        Assert.Equal(JumpEdge.Right, c.BordeSinEsperar);
+        await Task.Delay(100, ct);
+        Assert.False(conCandado.IsCompleted); // el getter con candado sí espera
+
+        soltar.Set();
+        await salto.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Assert.Equal(DeviceMode.OnDevice, await conCandado.WaitAsync(TimeSpan.FromSeconds(5), ct));
+    }
+
+    private sealed class MouseQueEspera(ManualResetEventSlim capturando, ManualResetEventSlim soltar) : ILocalMouse
+    {
+        public void Capture()
+        {
+            capturando.Set();
+            soltar.Wait(TimeSpan.FromSeconds(10));
+        }
+
+        public void Release()
+        {
+        }
+
+        public void MoveCursorTo(int x, int y)
+        {
+        }
     }
 }

@@ -183,6 +183,17 @@ Baja el artefacto **Brinquito** del CI de este PR, descomprímelo y abre `Brinqu
 abierto). Conecta el POCO y espera a que el icono se ponga turquesa. Con dos equipos, los archivos van al que está
 marcado en **Equipos**. Anota cada resultado en la tabla PA1 de [pruebas-hito4.md](pruebas-hito4.md).
 
+**Antes de empezar:** con el icono en turquesa, haz clic derecho en el icono (tiene que abrir el menú) y brinca al
+celular empujando el mouse contra el borde. Si algo de eso no funciona, no sigas: cierra Brinquito desde el
+Administrador de tareas y manda las últimas líneas del registro:
+
+```powershell
+Get-Content "$env:LOCALAPPDATA\Brinquito\brinquito.log" -Tail 40
+```
+
+Desde esta versión el registro dice "Tarjeta del borde lista.", "Menú abierto." cada vez que abres el menú, y
+"La interfaz no responde desde hace … s (último paso: …)" si Brinquito se queda trabado.
+
 ### 2.1 Arrastrar al borde
 
 1. En el Explorador agarra **una foto** y llévala hasta el borde de salto (el derecho, si no lo cambiaste). Quédate

@@ -42,8 +42,10 @@ internal sealed class TrayApp : ApplicationContext
     private readonly VentanaZonaDeSoltar _zona;
     private readonly VentanaDeCopia _ventanaDeCopia;
     private readonly CancellationTokenSource _parar = new();
+    private readonly VigiaDeInterfaz _vigiaDeInterfaz = new(TimeProvider.System);
     private readonly Task _conexion;
     private readonly Task _copias;
+    private readonly Task _vigilancia;
     private ConnectionSupervisor? _supervisor;
     private int _cerrado;
     private EstadoDeConexion _ultimo = new(EstadoConexion.SinDispositivo, "Iniciando...");
@@ -86,7 +88,7 @@ internal sealed class TrayApp : ApplicationContext
         // Hito 4: archivos de la PC al celular, por una conexión de ADB aparte del agente (specs/hito4-archivos.md §2.1).
         var freno = new FrenoDeCopia(
             TimeProvider.System,
-            () => _controlador.Modo == DeviceMode.OnDevice,
+            () => _controlador.ModoSinEsperar == DeviceMode.OnDevice,
             () => _supervisor?.SesionActual?.Latido.UltimaIdaYVuelta);
         _archivos = new ColaDeCopias(new AdbArchivos(), ArchivosLocales.Abrir, freno, TimeProvider.System, Registro.Escribir);
         _ventanaDeCopia = new VentanaDeCopia(_archivos);
@@ -95,14 +97,17 @@ internal sealed class TrayApp : ApplicationContext
         _zona = new VentanaZonaDeSoltar(
             new VigiaDeArrastre(_escritorio, TimeProvider.System),
             _escritorio,
-            () => _controlador.Modo != DeviceMode.OnDevice,
-            () => _controlador.Borde,
-            Destino);
+            () => _controlador.ModoSinEsperar != DeviceMode.OnDevice, // cada 30 ms en el hilo de la interfaz: sin candado
+            () => _controlador.BordeSinEsperar,
+            Destino,
+            _vigiaDeInterfaz,
+            Registro.Escribir);
         _zona.Soltado += Mandar;
-        _zona.Empezar();
+        _interfaz.Post(_ => EmpezarZona(), null); // ya con el bucle de mensajes andando
 
         _conexion = Task.Run(() => ConectarAsync(_parar.Token));
         _copias = Task.Run(() => _archivos.EjecutarAsync(_parar.Token));
+        _vigilancia = Task.Run(() => VigilarInterfazAsync(_parar.Token));
         Mostrar();
     }
 
@@ -121,6 +126,7 @@ internal sealed class TrayApp : ApplicationContext
             _controlador.Dispose(); // primero: devuelve el mouse a la PC (RF-7.3)
             _parar.Cancel();
             _conexion.Wait(TimeSpan.FromSeconds(2));
+            EsperarSinFallar(_vigilancia);
             EsperarSinFallar(_copias); // una copia a medias se corta; su temporal se borra en la próxima (RF-A4.3)
             _zona.Dispose();
             _ventanaDeCopia.Dispose();
@@ -149,10 +155,62 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
+    private void EmpezarZona()
+    {
+        try
+        {
+            _zona.Empezar();
+            Registro.Escribir("Tarjeta del borde lista.");
+        }
+#pragma warning disable CA1031 // Sin la tarjeta queda "Mandar archivos…" en el menú; lo demás sigue igual.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Registro.Escribir("No pude preparar la tarjeta del borde: " + ex);
+        }
+    }
+
+    /// <summary>
+    /// Cada segundo le manda un latido al hilo de la interfaz y anota en el registro si tarda más de 3 s en
+    /// contestar: ese hilo recibe el mouse y el teclado y abre el menú del icono.
+    /// </summary>
+    private async Task VigilarInterfazAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                var (mandarLatido, aviso) = _vigiaDeInterfaz.Revisar();
+                if (aviso is not null)
+                {
+                    Registro.Escribir(aviso);
+                }
+
+                if (mandarLatido)
+                {
+                    _interfaz.Post(
+                        _ =>
+                        {
+                            if (_vigiaDeInterfaz.Latido() is { } volvio)
+                            {
+                                Registro.Escribir(volvio);
+                            }
+                        },
+                        null);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // al salir
+        }
+    }
+
     /// <summary>A qué equipo irían los archivos ahora (el activo del hito E), o por qué no se puede (RF-A1.6).</summary>
     private DestinoDeArchivos Destino()
     {
-        if (_controlador.Modo == DeviceMode.Paused)
+        if (_controlador.ModoSinEsperar == DeviceMode.Paused)
         {
             return new DestinoDeArchivos(null, TextosDeZona.EnPausa);
         }
@@ -274,6 +332,7 @@ internal sealed class TrayApp : ApplicationContext
 
     private void Mostrar()
     {
+        _vigiaDeInterfaz.Paso = "icono: mostrar estado";
         var modo = _controlador.Modo;
         (_icono.Icon, var resumen) = (modo, _ultimo.Estado) switch
         {
@@ -292,6 +351,7 @@ internal sealed class TrayApp : ApplicationContext
         _estado.Text = Recortar(resumen, 120);
         _pausar.Text = modo == DeviceMode.Paused ? "Reanudar" : "Pausar";
         _pausar.Enabled = modo != DeviceMode.NoDevice;
+        _vigiaDeInterfaz.Paso = "libre";
     }
 
     private void MostrarAvisoDelPortapapeles(string? aviso)
@@ -406,7 +466,13 @@ internal sealed class TrayApp : ApplicationContext
         };
         MostrarLocalhost();
 
-        menu.Opening += (_, _) => mandarArchivos.Enabled = EquipoActivo() is not null;
+        menu.Opening += (_, _) =>
+        {
+            _vigiaDeInterfaz.Paso = "menú: abrir";
+            Registro.Escribir("Menú abierto.");
+            mandarArchivos.Enabled = EquipoActivo() is not null;
+            _vigiaDeInterfaz.Paso = "libre";
+        };
         menu.Items.AddRange([_equipos, _localhost, mandarArchivos, new ToolStripSeparator(), _borde, velocidad, portapapeles, _avisoPortapapeles, _pausar, new ToolStripSeparator(), medicion, registro, new ToolStripSeparator(), salir]);
         return menu;
     }

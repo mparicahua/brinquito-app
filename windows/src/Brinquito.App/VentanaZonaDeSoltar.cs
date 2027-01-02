@@ -1,4 +1,5 @@
 using Brinquito.Core.Archivos;
+using Brinquito.Core.Logica;
 using Brinquito.Core.Modelo;
 using Brinquito.Core.Puertos;
 using Brinquito.Windows;
@@ -30,24 +31,41 @@ internal sealed class VentanaZonaDeSoltar : Form
     private readonly Func<bool> _puedeVigilar;
     private readonly Func<JumpEdge> _borde;
     private readonly Func<DestinoDeArchivos> _destino;
+    private readonly VigiaDeInterfaz _interfaz;
+    private readonly Action<string> _registrar;
     private readonly System.Windows.Forms.Timer _reloj = new() { Interval = 30 };
     private string _texto = string.Empty;
     private Color _color = Acento;
     private DateTime _esconderEn = DateTime.MaxValue;
     private bool _arrastreEncima;
+    private bool _falloAvisado;
 
     /// <param name="vigia">Decide cuándo aparecer.</param>
     /// <param name="escritorio">Monitores, para ponerla en el borde.</param>
-    /// <param name="puedeVigilar">Falso con el mouse en el celular: ahí no hay arrastres de Windows.</param>
-    /// <param name="borde">Borde de salto del equipo activo (RF-E3).</param>
+    /// <param name="puedeVigilar">
+    /// Falso con el mouse en el celular: ahí no hay arrastres de Windows. Se llama cada 30 ms en el hilo de la interfaz,
+    /// así que no puede esperar ningún candado.
+    /// </param>
+    /// <param name="borde">Borde de salto del equipo activo (RF-E3). Igual: sin esperar.</param>
     /// <param name="destino">A qué equipo se mandaría.</param>
-    public VentanaZonaDeSoltar(VigiaDeArrastre vigia, IDesktopLayout escritorio, Func<bool> puedeVigilar, Func<JumpEdge> borde, Func<DestinoDeArchivos> destino)
+    /// <param name="interfaz">Para anotar en qué está la interfaz si se traba.</param>
+    /// <param name="registrar">Registro, para un error de la tarjeta (se anota una sola vez).</param>
+    public VentanaZonaDeSoltar(
+        VigiaDeArrastre vigia,
+        IDesktopLayout escritorio,
+        Func<bool> puedeVigilar,
+        Func<JumpEdge> borde,
+        Func<DestinoDeArchivos> destino,
+        VigiaDeInterfaz interfaz,
+        Action<string> registrar)
     {
         _vigia = vigia;
         _escritorio = escritorio;
         _puedeVigilar = puedeVigilar;
         _borde = borde;
         _destino = destino;
+        _interfaz = interfaz;
+        _registrar = registrar;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         TopMost = true;
@@ -108,6 +126,27 @@ internal sealed class VentanaZonaDeSoltar : Form
 
     private void AlTic(object? sender, EventArgs e)
     {
+        _interfaz.Paso = "tarjeta del borde: revisar";
+        try
+        {
+            Revisar();
+        }
+#pragma warning disable CA1031 // La tarjeta es un extra: un error suyo no puede dejar sin mouse ni menú al resto.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            if (!_falloAvisado)
+            {
+                _falloAvisado = true;
+                _registrar("Error en la tarjeta del borde: " + ex);
+            }
+        }
+
+        _interfaz.Paso = "libre";
+    }
+
+    private void Revisar()
+    {
         var (x, y) = PunteroDeWindows.Posicion();
         var boton = PunteroDeWindows.BotonPrincipalPresionado();
         if (!Visible)
@@ -118,7 +157,11 @@ internal sealed class VentanaZonaDeSoltar : Form
                 return;
             }
 
-            _vigia.Borde = _borde();
+            var borde = _borde();
+            if (borde != _vigia.Borde)
+            {
+                _vigia.Borde = borde;
+            }
             if (_vigia.Revisar(x, y, boton))
             {
                 Mostrar(x, y);
@@ -140,6 +183,7 @@ internal sealed class VentanaZonaDeSoltar : Form
 
     private void Mostrar(int x, int y)
     {
+        _interfaz.Paso = "tarjeta del borde: mostrar";
         var r = VigiaDeArrastre.Tarjeta(_escritorio.Monitors, _vigia.Borde, x, y, Ancho, Alto);
         Bounds = new Rectangle(r.Left, r.Top, r.Width, r.Height);
         var destino = _destino();
