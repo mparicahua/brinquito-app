@@ -12,8 +12,8 @@ Resultado: ✅ pasa, ❌ falla (con nota), ➖ no aplica, en blanco = falta.
 | PA0.2b | Pedir a Android que registre la foto (§1b de la guía): cuál comando la hace salir en la *Galería* | R-A1 | ✅ 2027-01-01, comando A (`scan_file`) | ➖ no hizo falta |
 | PA0.3 | La foto conserva su fecha de modificación | RF-A3.3 | ✅ 2027-01-01 | ✅ 2027-01-01 |
 | PA0.4 | Video grande: aparece en la *Galería* y no se ve nada a medias mientras se copia | R-A1, RF-A3.6 | | |
-| PA0.5 | Velocidad de `adb push` con un archivo de 1 GB al azar (MB/s) | RNF-A1 | | |
-| PA0.6 | **Ver medición** con el mouse en el celular, sin copia y con copia de 1 GB; ¿se siente trabado? | R-A2, RNF-A2 | | |
+| PA0.5 | Velocidad de `adb push` con un archivo de 1 GB al azar (MB/s) | RNF-A1 | | ✅ 2027-01-01: 29.7 y 29.3 MB/s (unos 35 s) |
+| PA0.6 | **Ver medición** con el mouse en el celular, sin copia y con copia de 1 GB; ¿se siente trabado? | R-A2, RNF-A2 | | Una medición (ver nota); falta saber si fue con copia y cómo se sintió |
 | PA0.7 | La tarjeta del borde acepta archivos sin mover el mouse (con `SetCursorPos`) | R-A3, RF-A1 | ➖ (no usa el celular) | |
 | PA0.8 | Lo mismo sin `SetCursorPos` | R-A3 | ➖ | |
 | PA0.9 | La tarjeta rechaza texto y archivos de dentro de un `.zip` | RF-A1.5 | ➖ | |
@@ -50,3 +50,18 @@ No se puede descartar del todo que influya la ruta, porque en la tablet se usó 
 tablet con `/storage/emulated/0` en el `push` y el `mv`, sin `scan_file`, lo aclararía. Para el diseño no cambia nada:
 Brinquito pide `scan_file` siempre (en el POCO no estorba y en la tablet hace falta) y usa `/storage/emulated/0` en
 todas las rutas.
+
+**2027-01-01, POCO, prueba 2.** `adb push` de un archivo de 1 GB con datos al azar a `/storage/emulated/0/Download/`:
+29.7 MB/s (34.47 s) y 29.3 MB/s (34.89 s). Esa es la velocidad contra la que se compara Brinquito (RNF-A1: no más de
+10 % más lento, o sea unos 26 MB/s como mínimo).
+
+Llegó una sola lectura de **Ver medición**, sin que se sepa todavía si fue con la copia en curso:
+
+| | Latido (ida y vuelta) | Tiempo entre envíos |
+|--|--|--|
+| Esta lectura (1099 y 2000 muestras) | mediana 3.2 ms, p95 11.2, máx 24.3 | mediana 8.0 ms, p95 27.5, mayor hueco 99.0 |
+| Hito 1 sin copia (2026-12-30, referencia) | mediana 3 ms, p95 6, máx 16.2 | mediana 8 ms, p95 18.4, mayor hueco 96 |
+
+Si esta lectura fue con la copia, la mediana no cambia, pero los casos lentos sí suben (p95 del latido casi al doble y
+p95 de los envíos de 18 a 28 ms): RNF-A2 no se cumple del todo y vale la pena el plan de R-A2 (copiar en bloques con
+pausas cortas mientras el mouse está en el celular). Hay que saber además si se sintió trabado.
