@@ -13,7 +13,7 @@ Resultado: ✅ pasa, ❌ falla (con nota), ➖ no aplica, en blanco = falta.
 | PA0.3 | La foto conserva su fecha de modificación | RF-A3.3 | ✅ 2027-01-01 | ✅ 2027-01-01 |
 | PA0.4 | Video grande: aparece en la *Galería* y no se ve nada a medias mientras se copia | R-A1, RF-A3.6 | | |
 | PA0.5 | Velocidad de `adb push` con un archivo de 1 GB al azar (MB/s) | RNF-A1 | | ✅ 2027-01-01: 29.7 y 29.3 MB/s (unos 35 s) |
-| PA0.6 | **Ver medición** con el mouse en el celular, sin copia y con copia de 1 GB; ¿se siente trabado? | R-A2, RNF-A2 | | Una medición (ver nota); falta saber si fue con copia y cómo se sintió |
+| PA0.6 | **Ver medición** con el mouse en el celular, sin copia y con copia de 1 GB; ¿se siente trabado? | R-A2, RNF-A2 | | ⚠️ 2027-01-01: con copia, se trabó al inicio y luego fue bien (ver nota) |
 | PA0.7 | La tarjeta del borde acepta archivos sin mover el mouse (con `SetCursorPos`) | R-A3, RF-A1 | ➖ (no usa el celular) | |
 | PA0.8 | Lo mismo sin `SetCursorPos` | R-A3 | ➖ | |
 | PA0.9 | La tarjeta rechaza texto y archivos de dentro de un `.zip` | RF-A1.5 | ➖ | |
@@ -55,13 +55,16 @@ todas las rutas.
 29.7 MB/s (34.47 s) y 29.3 MB/s (34.89 s). Esa es la velocidad contra la que se compara Brinquito (RNF-A1: no más de
 10 % más lento, o sea unos 26 MB/s como mínimo).
 
-Llegó una sola lectura de **Ver medición**, sin que se sepa todavía si fue con la copia en curso:
+Lectura de **Ver medición** tomada **con la copia en curso** (Mharco: "con la copia iba bien pero se trabó al inicio
+pero luego fue bien"):
 
 | | Latido (ida y vuelta) | Tiempo entre envíos |
 |--|--|--|
 | Esta lectura (1099 y 2000 muestras) | mediana 3.2 ms, p95 11.2, máx 24.3 | mediana 8.0 ms, p95 27.5, mayor hueco 99.0 |
 | Hito 1 sin copia (2026-12-30, referencia) | mediana 3 ms, p95 6, máx 16.2 | mediana 8 ms, p95 18.4, mayor hueco 96 |
 
-Si esta lectura fue con la copia, la mediana no cambia, pero los casos lentos sí suben (p95 del latido casi al doble y
-p95 de los envíos de 18 a 28 ms): RNF-A2 no se cumple del todo y vale la pena el plan de R-A2 (copiar en bloques con
-pausas cortas mientras el mouse está en el celular). Hay que saber además si se sintió trabado.
+Con la copia, la mediana no cambia, pero los casos lentos suben (p95 del latido casi al doble y p95 de los envíos de
+18 a 28 ms), y la traba se notó al empezar. RNF-A2 no se cumple del todo con `adb push` a toda velocidad. El diseño
+agrega `FrenoDeCopia` (arranque suave y menos ritmo mientras el mouse está en el celular). Parte de la traba del
+inicio puede venir también de cambiar entre PowerShell y el celular para lanzar el comando; con Brinquito no hará falta
+cambiar de ventana, así que la medición de TA4.3 lo aclarará.

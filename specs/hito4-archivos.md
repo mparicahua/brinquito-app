@@ -121,10 +121,11 @@
 | `PlanDeCopia` | Core | Dada la lista de rutas soltadas (archivos y carpetas, con tamaños) y los nombres que ya hay en el destino, arma la lista de copias: ruta local → ruta remota final y temporal (`.nombre.ext.brinquito`), carpetas a crear, colisiones resueltas con `(1)`, `(2)`, total de bytes. Lógica pura. | RF-A3.4, RF-A3.5, RF-A3.6, RF-A5.2 |
 | `AvanceDeCopia` | Core | Junta el avance de cada archivo en un avance total; calcula velocidad (promedio móvil de 3 s) y tiempo restante. Reloj inyectable. | RF-A4.1 |
 | `ColaDeCopias` | Core | Una copia a la vez; las nuevas esperan en orden; cancelar detiene la actual y descarta su archivo temporal. | RF-A4.3, RF-A6.2 |
+| `FrenoDeCopia` | Core | Decide cuántos bytes puede mandar la copia en cada tramo de 10 ms. Arranque suave: los primeros 2 s sube de a poco hasta la velocidad completa. Mientras el mouse está en el dispositivo, si el latido (RNF-3) pasa de 8 ms, baja el ritmo a la mitad y lo vuelve a subir cuando el latido se normaliza; con el mouse en la PC, copia a toda velocidad. Lógica pura, con reloj falso y latidos falsos. | RNF-A1, RNF-A2 |
 | `ComandoRemoto` | Core | Arma los comandos de shell con nombres escapados (`'` → `'\''`) y lee la salida de `df` y `ls`. | RNF-A5 |
 | `ZonaDeSoltar` (estado) | Core | Máquina de estados de la tarjeta: `Oculta`, `Visible` (empuje con botón presionado), `Acepta`, `Rechaza(motivo)`, `Soltado`. Decide qué texto mostrar. | RF-A1 |
 | `IArchivosDelDispositivo` | Core (puerto) | Espacio libre, nombres en una carpeta, crear carpeta, copiar con avance y cancelación, renombrar, borrar, pedir revisión de medios. | RF-A3, RF-A5 |
-| `AdbArchivos` | Adb | Implementa el puerto con `SyncService.PushAsync` (avance por `Action<SyncProgressChangedEventArgs>`, fecha de modificación del archivo local como `timestamp`) y comandos de shell. | RF-A3, RF-A4 |
+| `AdbArchivos` | Adb | Implementa el puerto con `SyncService.PushAsync` (leyendo el archivo a través de un `Stream` que consulta a `FrenoDeCopia` antes de entregar cada bloque) (avance por `Action<SyncProgressChangedEventArgs>`, fecha de modificación del archivo local como `timestamp`) y comandos de shell. | RF-A3, RF-A4 |
 | `VentanaZonaDeSoltar` | Windows | Ventana sin borde, siempre encima, que no roba el foco (`WS_EX_NOACTIVATE`), con `AllowDrop`. En `DragEnter` mira si trae `DataFormats.FileDrop`; en `DragDrop` entrega las rutas. | RF-A1 |
 | `VigiaDeArrastre` | Windows | Usa el gancho `WH_MOUSE_LL` que ya existe: con el botón izquierdo abajo, pasa el empuje contra el borde al `EdgeDetector` (en un modo "arrastre" que no hace saltar) y avisa a `ZonaDeSoltar`. | RF-A1.1, RF-A1.7 |
 | `VentanaDeCopia` | App | Avance, Cancelar y avisos de Windows al terminar. **Mandar archivos…** en el menú (RF-A2). | RF-A2, RF-A4 |
@@ -192,7 +193,7 @@ stateDiagram-v2
 | ID | Riesgo | Impacto | Qué se hace |
 |----|--------|---------|-------------|
 | R-A1 | La Galería no muestra lo que llega por `adb push` (**confirmado en la tablet Samsung, 2027-01-01**) | Las fotos no aparecen en la Galería | Pedir el registro en MediaStore después de cada archivo (§2.1). En Samsung hace falta `scan_file` y funciona; en HyperOS salió sola (PA0.2 y PA0.2b, 2027-01-01). Se pide siempre. |
-| R-A2 | La copia ocupa el USB y el mouse se siente trabado | Se rompe "Fluido o nada" | TA0.3 lo mide con la medición del hito 1. Si sube mucho, la copia se hace en bloques con pausas cortas mientras el mouse está en el celular. |
+| R-A2 | La copia ocupa el USB y el mouse se siente trabado (**en parte confirmado en el POCO, 2027-01-01**: con `adb push` de 1 GB el mouse se trabó al inicio de la copia y luego fue bien; p95 de los envíos subió de 18 a 28 ms) | Se rompe "Fluido o nada" al empezar cada copia | `FrenoDeCopia`: arranque suave en los primeros 2 s y ritmo más bajo mientras el mouse esté en el celular y el latido suba. Con eso la copia tarda algo más solo cuando se usa el mouse en el celular. Se vuelve a medir en TA4.3. |
 | R-A3 | El Explorador no manda `DragEnter` a una ventana que aparece debajo del puntero quieto | La tarjeta no acepta nada | TA0.4 prueba el `SetCursorPos`. Plan B: la tarjeta aparece un poco antes del borde (a 40 px) para que el puntero entre moviéndose. |
 | R-A4 | Archivos de más de 4 GB fallan en la biblioteca de ADB | No se pueden pasar videos largos | TA4.2 prueba un archivo de 5 GB. El protocolo de sincronización de ADB no manda el tamaño, así que no debería haber límite. |
 
@@ -227,7 +228,7 @@ stateDiagram-v2
 
 Pruebas primero:
 - [ ] **TA1.1** Pruebas de `PlanDeCopia` y `ComandoRemoto` (lista de §2.5). — **[Claude]** (RF-A3, RNF-A5)
-- [ ] **TA1.2** Pruebas de `AvanceDeCopia` y `ColaDeCopias` con reloj y puerto falsos. — **[Claude]** (RF-A4, RF-A6, RF-A7)
+- [ ] **TA1.2** Pruebas de `AvanceDeCopia`, `ColaDeCopias` y `FrenoDeCopia` con reloj, latidos y puerto falsos. — **[Claude]** (RF-A4, RF-A6, RF-A7)
 - [ ] **TA1.3** Pruebas de `ZonaDeSoltar`. — **[Claude]** (RF-A1)
 
 Código:
