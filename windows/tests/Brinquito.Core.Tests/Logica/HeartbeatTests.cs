@@ -35,6 +35,22 @@ public class HeartbeatTests
     }
 
     [Fact]
+    public void GuardaLaUltimaIdaYVueltaParaElFrenoDeLaCopia() // hito 4, R-A2
+    {
+        var latido = new Heartbeat(_tiempo);
+        Assert.Null(latido.UltimaIdaYVuelta);
+
+        var primero = latido.CrearLatido();
+        _tiempo.Advance(TimeSpan.FromMilliseconds(3));
+        latido.RecibirEco(new Eco(primero.Marca, 0));
+        var segundo = latido.CrearLatido();
+        _tiempo.Advance(TimeSpan.FromMilliseconds(11));
+        latido.RecibirEco(new Eco(segundo.Marca, 0));
+
+        Assert.Equal(TimeSpan.FromMilliseconds(11), latido.UltimaIdaYVuelta);
+    }
+
+    [Fact]
     public void UnEcoConMarcaDelFuturoNoSeMide()
     {
         var latido = new Heartbeat(_tiempo);

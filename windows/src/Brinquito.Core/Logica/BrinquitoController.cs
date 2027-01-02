@@ -28,6 +28,8 @@ public sealed class BrinquitoController : IDisposable
     private IAgentLink? _agente;
     private int _ruedaPendiente;
     private bool _cerrado;
+    private volatile DeviceMode _modoVisto;
+    private volatile JumpEdge _bordeVisto = JumpEdge.Right;
 
     /// <param name="teclado">
     /// El mismo <see cref="KeyRouter"/> que usa el adaptador de teclado de Windows; si falta, se crea uno.
@@ -79,6 +81,16 @@ public sealed class BrinquitoController : IDisposable
         }
     }
 
+    /// <summary>
+    /// El modo, leído sin el candado: para lo que se consulta seguido desde el hilo de la interfaz (la tarjeta del
+    /// borde del hito 4 mira cada 30 ms). Ese hilo es el que recibe el mouse y el teclado, así que nunca debe quedarse
+    /// esperando el candado.
+    /// </summary>
+    public DeviceMode ModoSinEsperar => _modoVisto;
+
+    /// <summary>El borde de salto, leído sin el candado (como <see cref="ModoSinEsperar"/>).</summary>
+    public JumpEdge BordeSinEsperar => _bordeVisto;
+
     /// <summary>Borde de salto (RF-2.1).</summary>
     public JumpEdge Borde
     {
@@ -95,6 +107,7 @@ public sealed class BrinquitoController : IDisposable
             lock (_candado)
             {
                 _borde.Borde = value;
+                _bordeVisto = value;
             }
         }
     }
@@ -295,6 +308,7 @@ public sealed class BrinquitoController : IDisposable
             antes = _estados.Modo;
             var ordenes = evento();
             despues = _estados.Modo;
+            _modoVisto = despues;
             if (antes != despues)
             {
                 // Entrar o salir del dispositivo empieza de cero: sin movimiento, rueda ni empuje viejos.

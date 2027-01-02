@@ -1,6 +1,6 @@
 # Brinquito App — Hito 4: archivos (propuesta)
 
-> Estado: **v0.2 (2026-12-31)**. Mharco eligió las cinco opciones recomendadas de §1.9. Falta la prueba rápida a mano (fase A0, [docs/probar-hito4.md](../docs/probar-hito4.md)) antes de programar.
+> Estado: **v0.3 (2027-01-02)**. Mharco eligió las cinco opciones recomendadas de §1.9. La prueba rápida (fase A0) salió bien en la tablet y el POCO ([docs/pruebas-hito4.md](../docs/pruebas-hito4.md)) y Mharco dijo que se programe ("Sí, arranca"). Fases A1 a A3 programadas; falta la prueba en los equipos (A4, [docs/probar-hito4.md](../docs/probar-hito4.md) §2).
 > Este archivo junta requisitos, diseño y tareas del hito 4 en un solo lugar para no chocar con los cambios del hito 3 en [requirements.md](requirements.md), [design.md](design.md) y [tasks.md](tasks.md). Cuando el hito 3 esté en `main` cada parte pasa a su documento (requisitos a requirements.md, diseño a design.md, tareas a tasks.md) y las decisiones a ADR con el número que toque.
 > Mientras tanto, los identificadores llevan la letra **A** (de *archivos*) para no pisar números del hito 3: requisitos `RF-A1…`, fases `A0…A4`, tareas `TA0.1…`.
 
@@ -123,11 +123,11 @@
 | `ColaDeCopias` | Core | Una copia a la vez; las nuevas esperan en orden; cancelar detiene la actual y descarta su archivo temporal. | RF-A4.3, RF-A6.2 |
 | `FrenoDeCopia` | Core | Decide cuántos bytes puede mandar la copia en cada tramo de 10 ms. Arranque suave: los primeros 2 s sube de a poco hasta la velocidad completa. Mientras el mouse está en el dispositivo, si el latido (RNF-3) pasa de 8 ms, baja el ritmo a la mitad y lo vuelve a subir cuando el latido se normaliza; con el mouse en la PC, copia a toda velocidad. Lógica pura, con reloj falso y latidos falsos. | RNF-A1, RNF-A2 |
 | `ComandoRemoto` | Core | Arma los comandos de shell con nombres escapados (`'` → `'\''`) y lee la salida de `df` y `ls`. | RNF-A5 |
-| `ZonaDeSoltar` (estado) | Core | Máquina de estados de la tarjeta: `Oculta`, `Visible` (empuje con botón presionado), `Acepta`, `Rechaza(motivo)`, `Soltado`. Decide qué texto mostrar. | RF-A1 |
+| `TextosDeZona` | Core | Los textos de la tarjeta: invitación, "Soltar para mandar 3 archivos al POCO F5 Pro", "Esto no se puede mandar todavía", sin equipo y en pausa. Los estados de §2.4 los lleva la ventana. | RF-A1 |
 | `IArchivosDelDispositivo` | Core (puerto) | Espacio libre, nombres en una carpeta, crear carpeta, copiar con avance y cancelación, renombrar, borrar, pedir revisión de medios. | RF-A3, RF-A5 |
 | `AdbArchivos` | Adb | Implementa el puerto con `SyncService.PushAsync` (leyendo el archivo a través de un `Stream` que consulta a `FrenoDeCopia` antes de entregar cada bloque) (avance por `Action<SyncProgressChangedEventArgs>`, fecha de modificación del archivo local como `timestamp`) y comandos de shell. | RF-A3, RF-A4 |
 | `VentanaZonaDeSoltar` | Windows | Ventana sin borde, siempre encima, que no roba el foco (`WS_EX_NOACTIVATE`), con `AllowDrop`. En `DragEnter` mira si trae `DataFormats.FileDrop`; en `DragDrop` entrega las rutas. | RF-A1 |
-| `VigiaDeArrastre` | Windows | Usa el gancho `WH_MOUSE_LL` que ya existe: con el botón izquierdo abajo, pasa el empuje contra el borde al `EdgeDetector` (en un modo "arrastre" que no hace saltar) y avisa a `ZonaDeSoltar`. | RF-A1.1, RF-A1.7 |
+| `VigiaDeArrastre` | Core | Cada 30 ms recibe la posición del puntero y el botón principal; con el botón abajo y el puntero quieto 300 ms en el borde de salto (el mismo `EdgeDetector.EnBorde`), dice que aparezca la tarjeta, una vez por cada vez que se presiona el botón. Como el prototipo que funcionó (PA0.7). | RF-A1.1, RF-A1.7 |
 | `VentanaDeCopia` | App | Avance, Cancelar y avisos de Windows al terminar. **Mandar archivos…** en el menú (RF-A2). | RF-A2, RF-A4 |
 
 ### 2.3 Flujo de un arrastre
@@ -217,9 +217,9 @@ stateDiagram-v2
 ### Fase A0 — Riesgo primero, con comandos a mano
 
 - [x] **TA0.1** Guía [docs/probar-hito4.md](../docs/probar-hito4.md) §1 con los comandos para la prueba rápida. — **[Claude]**
-- [ ] **TA0.2** Copiar una foto y un video al POCO con `adb push` a `/sdcard/Download/Brinquito/` (con nombre oculto y luego `adb shell mv` al nombre final) y mirar si aparecen en *Archivos* y en la *Galería* de HyperOS, y cuánto tardan. — **[Mharco]** (RF-A3.2, R-A1). Resultados en [docs/pruebas-hito4.md](../docs/pruebas-hito4.md); 2027-01-01 en la tablet: llega a Archivos con su fecha, falta Galería y POCO.
-- [ ] **TA0.3** Con Brinquito conectado y el mouse en el celular, copiar un archivo de 1 GB con `adb push` y mover el mouse; anotar **Ver medición** y si se siente trabado. Anotar también la velocidad que da `adb push`. — **[Mharco]** (RNF-A1, RNF-A2, R-A2)
-- [ ] **TA0.4** Prototipo de la zona de soltar (hecho, **[Claude]**: [`docs/prototipos/zona-de-soltar.ps1`](../docs/prototipos/zona-de-soltar.ps1), se corre con PowerShell sin compilar nada): arrastrar un archivo del Explorador al borde derecho y ver si la tarjeta lo acepta sin mover el mouse hacia adentro. — **[Mharco]** prueba en la laptop. (RF-A1, R-A3)
+- [x] **TA0.2** Copiar una foto y un video al POCO con `adb push` a `/sdcard/Download/Brinquito/` (con nombre oculto y luego `adb shell mv` al nombre final) y mirar si aparecen en *Archivos* y en la *Galería* de HyperOS, y cuánto tardan. — **[Mharco]** (RF-A3.2, R-A1). Resultados en [docs/pruebas-hito4.md](../docs/pruebas-hito4.md); 2027-01-01 en la tablet: llega a Archivos con su fecha, falta Galería y POCO.
+- [x] **TA0.3** Con Brinquito conectado y el mouse en el celular, copiar un archivo de 1 GB con `adb push` y mover el mouse; anotar **Ver medición** y si se siente trabado. Anotar también la velocidad que da `adb push`. — **[Mharco]** (RNF-A1, RNF-A2, R-A2)
+- [x] **TA0.4** Prototipo de la zona de soltar (hecho, **[Claude]**: [`docs/prototipos/zona-de-soltar.ps1`](../docs/prototipos/zona-de-soltar.ps1), se corre con PowerShell sin compilar nada): arrastrar un archivo del Explorador al borde derecho y ver si la tarjeta lo acepta sin mover el mouse hacia adentro. — **[Mharco]** prueba en la laptop. (RF-A1, R-A3)
 - [ ] **TA0.5** (opcional) Ver si `adb shell cmd notification post` muestra un aviso en el POCO, para un "llegó" en el celular más adelante. — **[Mharco]**
 
 > **Punto de control:** si TA0.2 o TA0.4 fallan, se para y se decide con Mharco antes de seguir.
@@ -227,26 +227,26 @@ stateDiagram-v2
 ### Fase A1 — Núcleo (TDD)
 
 Pruebas primero:
-- [ ] **TA1.1** Pruebas de `PlanDeCopia` y `ComandoRemoto` (lista de §2.5). — **[Claude]** (RF-A3, RNF-A5)
-- [ ] **TA1.2** Pruebas de `AvanceDeCopia`, `ColaDeCopias` y `FrenoDeCopia` con reloj, latidos y puerto falsos. — **[Claude]** (RF-A4, RF-A6, RF-A7)
-- [ ] **TA1.3** Pruebas de `ZonaDeSoltar`. — **[Claude]** (RF-A1)
+- [x] **TA1.1** Pruebas de `PlanDeCopia` y `ComandoRemoto` (lista de §2.5). — **[Claude]** (RF-A3, RNF-A5)
+- [x] **TA1.2** Pruebas de `AvanceDeCopia`, `ColaDeCopias` y `FrenoDeCopia` con reloj, latidos y puerto falsos. — **[Claude]** (RF-A4, RF-A6, RF-A7)
+- [x] **TA1.3** Pruebas de `ZonaDeSoltar`. — **[Claude]** (RF-A1)
 
 Código:
-- [ ] **TA1.4** Implementar hasta verde. — **[Claude]**
+- [x] **TA1.4** Implementar hasta verde. — **[Claude]**
 
 ### Fase A2 — ADB
 
-- [ ] **TA2.1** `AdbArchivos` con `SyncService.PushAsync`, avance, cancelación, fecha de modificación, `df`, `ls`, `mkdir -p`, `mv`, `rm -f`. — Verificación: compila y pasa en CI; se prueba de verdad en A4. **[Claude]** (RF-A3, RF-A5)
+- [x] **TA2.1** `AdbArchivos` con `SyncService.PushAsync`, avance, cancelación, fecha de modificación, `df`, `ls`, `mkdir -p`, `mv`, `rm -f`. — Verificación: compila y pasa en CI; se prueba de verdad en A4. **[Claude]** (RF-A3, RF-A5)
 
 ### Fase A3 — Windows
 
-- [ ] **TA3.1** `VigiaDeArrastre` sobre el gancho existente y `EdgeDetector` en modo arrastre (sin saltar). — **[Claude]** (RF-A1.1, RF-A1.7)
-- [ ] **TA3.2** `VentanaZonaDeSoltar` (lo que funcione en TA0.4). — **[Claude]** (RF-A1)
-- [ ] **TA3.3** `VentanaDeCopia`, avisos de Windows y **Mandar archivos…** en el menú. — **[Claude]** (RF-A2, RF-A4)
+- [x] **TA3.1** `VigiaDeArrastre` sobre el gancho existente y `EdgeDetector` en modo arrastre (sin saltar). — **[Claude]** (RF-A1.1, RF-A1.7)
+- [x] **TA3.2** `VentanaZonaDeSoltar` (lo que funcione en TA0.4). — **[Claude]** (RF-A1)
+- [x] **TA3.3** `VentanaDeCopia`, avisos de Windows y **Mandar archivos…** en el menú. — **[Claude]** (RF-A2, RF-A4)
 
 ### Fase A4 — Prueba en el POCO y documentación
 
-- [ ] **TA4.1** `docs/probar-hito4.md` completo y `docs/pruebas-hito4.md` (tabla de resultados). — **[Claude]**
+- [x] **TA4.1** `docs/probar-hito4.md` completo y `docs/pruebas-hito4.md` (tabla de resultados). — **[Claude]**
 - [ ] **TA4.2** Probar en la laptop con el POCO: una foto, 20 fotos, un video de más de 4 GB, una carpeta con subcarpetas, un nombre repetido, un nombre con `ñ` y emojis, cancelar a la mitad, desconectar el cable a la mitad, sin espacio suficiente, arrastrar texto (debe rechazarse), soltar más archivos mientras otra copia sigue. — **[Mharco]** (RF-A1 a RF-A7)
 - [ ] **TA4.3** Medir velocidad contra `adb push` y el mouse durante la copia. — **[Mharco]** (RNF-A1, RNF-A2)
 - [ ] **TA4.4** README: sección de archivos. Pasar este documento a requirements/design/tasks y las decisiones de §2.1 a ADR. — **[Claude]**

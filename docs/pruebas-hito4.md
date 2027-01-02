@@ -21,6 +21,24 @@ Resultado: ✅ pasa, ❌ falla (con nota), ➖ no aplica, en blanco = falta.
 
 PA0.7 a PA0.9 son de la laptop sola; se anotan en la columna del POCO.
 
+## PA1. Brinquito con los archivos (fase A4, TA4.2 y TA4.3)
+
+| # | Prueba | Requisito | POCO | Tablet |
+|---|--------|-----------|------|--------|
+| PA1.1 | Una foto arrastrada al borde llega a Descargas/Brinquito, con su fecha, y sale en la Galería | RF-A1, RF-A3 | | |
+| PA1.2 | 20 fotos a la vez | RF-A1.2 | | |
+| PA1.3 | Una carpeta con subcarpetas llega igual | RF-A3.5 | | |
+| PA1.4 | Un nombre repetido llega como `nombre (1)` | RF-A3.4 | | |
+| PA1.5 | Un nombre con `ñ`, emoji y comilla | RNF-A5 | | |
+| PA1.6 | Texto arrastrado: "Esto no se puede mandar todavía" | RF-A1.5 | | ➖ |
+| PA1.7 | Video grande: ventana de avance, velocidad (MB/s) | RF-A4.1, RNF-A1 | | |
+| PA1.8 | Mouse en el celular durante la copia: **Ver medición** y si se siente trabado | RNF-A2 | | |
+| PA1.9 | Cancelar a la mitad no deja nada a medias | RF-A4.3 | | |
+| PA1.10 | Desconectar el cable a la mitad: aviso claro; el parcial se borra en la siguiente copia | RF-A7.1 | | |
+| PA1.11 | Soltar otra foto mientras copia: espera su turno | RF-A6.2 | | |
+| PA1.12 | **Mandar archivos…** del menú | RF-A2 | | |
+| PA1.13 | En pausa y sin equipo, la tarjeta lo dice y no acepta | RF-A1.6 | | |
+
 ### Notas
 
 **2027-01-01, tablet (Galaxy Tab S10 FE), prueba 1 con una foto PNG de 369 KB.** `adb push` al nombre oculto,
