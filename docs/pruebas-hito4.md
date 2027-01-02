@@ -1,0 +1,33 @@
+# Pruebas a mano del hito 4 (archivos)
+
+Lo que solo se puede probar con los equipos de verdad. Paso a paso en [probar-hito4.md](probar-hito4.md).
+Resultado: ✅ pasa, ❌ falla (con nota), ➖ no aplica, en blanco = falta.
+
+## PA0. Prueba rápida, antes de programar (fase A0)
+
+| # | Prueba | Riesgo / requisito | Tablet (Galaxy Tab S10 FE) | POCO (HyperOS) |
+|---|--------|--------------------|----------------------------|----------------|
+| PA0.1 | Foto copiada con nombre oculto y renombrada aparece en *Archivos* → *Download/Brinquito* | RF-A3.1, RF-A3.6 | ✅ 2027-01-01 | |
+| PA0.2 | La foto aparece en la *Galería* y cuánto tarda | R-A1, RF-A3.2 | | |
+| PA0.3 | La foto conserva su fecha de modificación | RF-A3.3 | ✅ 2027-01-01 | |
+| PA0.4 | Video grande: aparece en la *Galería* y no se ve nada a medias mientras se copia | R-A1, RF-A3.6 | | |
+| PA0.5 | Velocidad de `adb push` con un archivo de 1 GB al azar (MB/s) | RNF-A1 | | |
+| PA0.6 | **Ver medición** con el mouse en el celular, sin copia y con copia de 1 GB; ¿se siente trabado? | R-A2, RNF-A2 | | |
+| PA0.7 | La tarjeta del borde acepta archivos sin mover el mouse (con `SetCursorPos`) | R-A3, RF-A1 | ➖ (no usa el celular) | |
+| PA0.8 | Lo mismo sin `SetCursorPos` | R-A3 | ➖ | |
+| PA0.9 | La tarjeta rechaza texto y archivos de dentro de un `.zip` | RF-A1.5 | ➖ | |
+| PA0.10 | (opcional) Aviso en el celular con `cmd notification post` | idea para después | | |
+
+PA0.7 a PA0.9 son de la laptop sola; se anotan en la columna del POCO.
+
+### Notas
+
+**2027-01-01, tablet (Galaxy Tab S10 FE), prueba 1 con una foto PNG de 369 KB.** `adb push` al nombre oculto,
+`mv` al nombre final y la foto apareció en *Archivos* → *Almacenamiento interno/Download/Brinquito/prueba-foto.png*.
+La fecha quedó igual a la de la PC (`stat` en el celular: 2026-08-16 21:08:43 −05:00; `LastWriteTime` en la PC:
+16 de agosto de 2026 21:08:43), así que `adb push` ya conserva la fecha sin hacer nada más. `adb` dijo 46.4 MB/s, pero con un
+archivo tan chico (8 ms) ese número no sirve para medir velocidad; para eso está PA0.5. Falta saber si salió en la
+*Galería*, y repetir en el POCO, que es donde está el riesgo de HyperOS.
+
+En la laptop, `adb` no está en el `PATH` y aparece una conexión vieja `127.0.0.1:5037` sin uso; por eso la guía usa
+la ruta completa de `adb.exe` y `-s` con la serie del equipo.

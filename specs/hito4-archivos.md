@@ -213,7 +213,7 @@ stateDiagram-v2
 ### Fase A0 — Riesgo primero, con comandos a mano
 
 - [x] **TA0.1** Guía [docs/probar-hito4.md](../docs/probar-hito4.md) §1 con los comandos para la prueba rápida. — **[Claude]**
-- [ ] **TA0.2** Copiar una foto y un video al POCO con `adb push` a `/sdcard/Download/Brinquito/` (con nombre oculto y luego `adb shell mv` al nombre final) y mirar si aparecen en *Archivos* y en la *Galería* de HyperOS, y cuánto tardan. — **[Mharco]** (RF-A3.2, R-A1)
+- [ ] **TA0.2** Copiar una foto y un video al POCO con `adb push` a `/sdcard/Download/Brinquito/` (con nombre oculto y luego `adb shell mv` al nombre final) y mirar si aparecen en *Archivos* y en la *Galería* de HyperOS, y cuánto tardan. — **[Mharco]** (RF-A3.2, R-A1). Resultados en [docs/pruebas-hito4.md](../docs/pruebas-hito4.md); 2027-01-01 en la tablet: llega a Archivos con su fecha, falta Galería y POCO.
 - [ ] **TA0.3** Con Brinquito conectado y el mouse en el celular, copiar un archivo de 1 GB con `adb push` y mover el mouse; anotar **Ver medición** y si se siente trabado. Anotar también la velocidad que da `adb push`. — **[Mharco]** (RNF-A1, RNF-A2, R-A2)
 - [ ] **TA0.4** Prototipo de la zona de soltar (hecho, **[Claude]**: [`docs/prototipos/zona-de-soltar.ps1`](../docs/prototipos/zona-de-soltar.ps1), se corre con PowerShell sin compilar nada): arrastrar un archivo del Explorador al borde derecho y ver si la tarjeta lo acepta sin mover el mouse hacia adentro. — **[Mharco]** prueba en la laptop. (RF-A1, R-A3)
 - [ ] **TA0.5** (opcional) Ver si `adb shell cmd notification post` muestra un aviso en el POCO, para un "llegó" en el celular más adelante. — **[Mharco]**
