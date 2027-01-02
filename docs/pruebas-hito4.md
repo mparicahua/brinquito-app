@@ -9,7 +9,7 @@ Resultado: ✅ pasa, ❌ falla (con nota), ➖ no aplica, en blanco = falta.
 |---|--------|--------------------|----------------------------|----------------|
 | PA0.1 | Foto copiada con nombre oculto y renombrada aparece en *Archivos* → *Download/Brinquito* | RF-A3.1, RF-A3.6 | ✅ 2027-01-01 | |
 | PA0.2 | La foto aparece en la *Galería* y cuánto tarda | R-A1, RF-A3.2 | ❌ 2027-01-01 (ver nota) | |
-| PA0.2b | Pedir a Android que registre la foto (§1b de la guía): cuál comando la hace salir en la *Galería* | R-A1 | | |
+| PA0.2b | Pedir a Android que registre la foto (§1b de la guía): cuál comando la hace salir en la *Galería* | R-A1 | ✅ 2027-01-01, comando A (`scan_file`) | |
 | PA0.3 | La foto conserva su fecha de modificación | RF-A3.3 | ✅ 2027-01-01 | |
 | PA0.4 | Video grande: aparece en la *Galería* y no se ve nada a medias mientras se copia | R-A1, RF-A3.6 | | |
 | PA0.5 | Velocidad de `adb push` con un archivo de 1 GB al azar (MB/s) | RNF-A1 | | |
@@ -34,3 +34,9 @@ guía, PA0.2b). Falta repetir todo en el POCO.
 
 En la laptop, `adb` no está en el `PATH` y aparece una conexión vieja `127.0.0.1:5037` sin uso; por eso la guía usa
 la ruta completa de `adb.exe` y `-s` con la serie del equipo.
+
+**2027-01-01, tablet, §1b.** El comando A (`content call --uri content://media --method scan_file --arg
+/storage/emulated/0/Download/Brinquito/prueba-foto.png`) respondió `Result: Bundle[{android.intent.extra.STREAM=…}]`
+y la foto salió en la *Galería* de Samsung, con su fecha original (16 de agosto de 2026, 21:08), su tamaño y su
+carpeta *Download/Brinquito*. B y C no hicieron falta. No se hizo la prueba de control (foto con nombre final sin
+pedir el registro), así que no se sabe si el nombre oculto influye; con el comando A da igual. Falta repetir en el POCO.
